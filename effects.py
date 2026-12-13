@@ -9,10 +9,11 @@ import pygame as p
 NAMES = ('Арбуз','Сыр','Пончик','Лёд','Лава','Алмаз','Чёрная дыра')
 LEVELS = (5,10,15,20,25,50,100)
 COLORS = ('#ff4864','#ffcb44','#ff80af','#75eaff','#ff5929','#76acff','#bd78ff')
-import bosses
+import bosses, journeys
 NAMES+=bosses.NAMES
 LEVELS+=bosses.LEVELS
-COLORS+=bosses.COLORS
+COLORS+=bosses.COLORS+journeys.COLORS
+NAMES+=journeys.NAMES
 volume=.8
 V = p.Vector2
 
@@ -43,6 +44,9 @@ def disc(b):
     def point(r,a): return c+V(r,0).rotate(a)
     def dot(r,a,size,col): p.draw.circle(s,col,point(r,a),size)
     ring(105,'#190e2d')
+    if b is not None and b>=journeys.BASE:
+        journeys.emblem(s,*divmod(b-journeys.BASE,4))
+        return s
     if b is not None and b>=7:
         bosses.draw(s,b)
         return s

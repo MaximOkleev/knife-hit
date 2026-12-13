@@ -33,7 +33,7 @@ def menu(s,text,apple,best,wins,balance,idx,ready):
     text('БОССЫ  '+str(wins)+'/17',16,240,29,MUTED)
     apple((374,30));text(balance,16,428,30,GOLD)
     text('KNIFE HIT',64,240,99)
-    text('ЗВЁЗДНЫЙ СЕЗОН    •    '+player.VERSION,16,240,151,GOLD)
+    text('ШЕСТЬ МИРОВ    •    '+player.VERSION,16,240,151,GOLD)
     for j in range(3):
         rect=p.Rect(0,0,208+j*14,208+j*14)
         rect.center=(240,290)
@@ -127,3 +127,55 @@ def animate(s,text,label,t,accent):
     for j in range(20):
         q=p.Vector2(r.center)+p.Vector2(65+130*(1-t/2),0).rotate(j*18+t*25)
         if not r.collidepoint(q):p.draw.circle(s,accent,q,2+j%3)
+import journeys as jr
+import effects as fx
+
+def campaigns(s,text,progress):
+    text('ИСПЫТАНИЯ',38,240,40)
+    text(f'Этапы  {sum(progress)} / 240     •     Стражи  {sum(n//10 for n in progress)} / 24',16,240,78,GOLD)
+    for i,r in enumerate(jr.CARDS):
+        n=progress[i]
+        accent=jr.COLORS[i*4]
+        panel(s,r,'#322450',accent)
+        x,y=r.centerx,r.top
+        img=p.transform.rotozoom(fx.disc(jr.BASE+i*4+min(3,n//10)),p.time.get_ticks()*.012,.35)
+        s.blit(img,img.get_rect(center=(x,y+45)))
+        text(jr.WORLDS[i][0],20,x,y+99,accent)
+        text(f'{n} / 40   •   Серия {5 if n==40 else n//10}/5',16,x,y+126)
+        p.draw.rect(s,'#190f31',(x-89,y+144,178,6),border_radius=3)
+        if n:p.draw.rect(s,accent,(x-89,y+144,round(178*n/40),6),border_radius=3)
+    text('Каждый пройденный этап сохраняется',16,240,650,MUTED)
+
+def route(s,text,i,n):
+    name,_,rule,guards,_=jr.WORLDS[i]
+    accent=jr.COLORS[i*4]
+    text(name,38,240,50,accent)
+    text(rule,20,240,100)
+    text(f'Этапы  {n} / 40    •    Серия  {5 if n==40 else n//10} / 5',16,240,145,GOLD)
+    for j,r in enumerate(jr.REWARDS):
+        idx=art.SERIES[i][j]
+        info=art.styles[idx]
+        done=n>=info[1]
+        panel(s,r,'#31234c',accent if done else None)
+        art.draw(s,idx,(70,r.centery),-55,.82)
+        text(info[0],20,207,r.top+22,info[2])
+        desc=f'{10*(j+1)}  •  {guards.split()[j]}' if j<4 else 'За полную серию'
+        text(desc,16,207,r.top+48,MUTED)
+        text('Открыт' if done else 'Закрыт',16,393,r.centery,GOLD if done else MUTED)
+    panel(s,jr.START,'#8744ce')
+    text('Пройти заново' if n==40 else f'Играть  •  этап {n+1}',26,*jr.START.center)
+
+def lottery(s,text,wallet,total):
+    text('СЛУЧАЙНЫЙ НОЖ',38,240,45)
+    text(f'Баланс: {total+wallet.credit} яблок',20,240,90,GOLD)
+    text('Только новые ножи. Все шансы в группе равны.',16,240,125,MUTED)
+    for j,r in enumerate(shop.DRAW_ROWS):
+        lo,hi,cost=shop.BANDS[j]
+        keys=wallet.pool(j)
+        panel(s,r,edge=GOLD if wallet.confirm==j else None)
+        if keys:
+            art.draw(s,shop.KNIVES[keys[0]],(61,r.centery),-43,.85)
+        text(f'Цена в магазине: {lo}–{hi}',16,202,r.y+27)
+        text(f'Осталось: {len(keys)}',16,202,r.y+54,MUTED)
+        text(('Да, за ' if wallet.confirm==j else 'За ')+str(cost) if keys else 'Собрано',16,393,r.centery,GOLD)
+    text('Выбери цену в яблоках и нажми ещё раз',16,240,642,MUTED)

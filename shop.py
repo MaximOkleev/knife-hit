@@ -1,7 +1,7 @@
 """Shop ledger. Lifetime pickups and bonuses are never spent directly."""
 from datetime import date
 from functools import lru_cache
-import math
+import math, random
 import pygame as p
 import collection as art
 import catalog, scenery
@@ -17,7 +17,10 @@ ITEMS=(
 )
 SHOP=p.Rect(100,618,280,42)
 LIFE=p.Rect(72,282,336,56)
-DAILY=p.Rect(22,70,436,38)
+DAILY=p.Rect(15,70,208,38)
+RANDOM=p.Rect(232,70,232,38)
+BANDS=((5,30,4),(31,100,25),(101,300,80),(301,699,240),(700,2000,550))
+DRAW_ROWS=[p.Rect(15,149+95*j,450,84) for j in range(5)]
 TABS=[p.Rect(18+149*j,117,144,36) for j in range(3)]
 CARDS=[p.Rect(18+i%2*225,162+i//2*139,219,132) for i in range(6)]
 NAV=[p.Rect(22,587,112,40),p.Rect(346,587,112,40)]
@@ -52,6 +55,7 @@ class Wallet:
         self.credit=data.get('credit',0)
         self.paid=set(data.get('paid',[]))
         self.message=''
+        self.confirm=None
         self.tab=self.page=0
         self.tier=self.price=-1
 
@@ -71,6 +75,22 @@ class Wallet:
             return False
         self.credit-=cost
         return True
+
+    def pool(self,j):
+        lo,hi,_=BANDS[j]
+        return [k for k in CATEGORIES[0] if k not in self.owned and lo<=ITEMS[k][2]<=hi]
+
+    def draw_random(self,j,total):
+        pool=self.pool(j)
+        self.confirm=None
+        if not pool:
+            self.message='Все ножи этой группы открыты'
+            return None
+        if not self.spend(total,BANDS[j][2]): return None
+        key=random.choice(pool)
+        self.owned.add(key)
+        self.active[0]=key
+        return KNIVES[key]
 
     def filtered(self):
         return [i for i in CATEGORIES[self.tab]
@@ -134,7 +154,9 @@ class Wallet:
         apple((308,37));text(f'{total+self.credit}',20,387,37,'#ffe9a1')
         ready=self.day<date.today().isoformat()
         p.draw.rect(s,'#874adc' if ready else '#43305f',DAILY,border_radius=14)
-        text('Забрать подарок дня  •  +10 яблок' if ready else 'Подарок дня получен',16,240,89)
+        text('Подарок +10 яблок' if ready else 'Подарок получен',16,*DAILY.center)
+        p.draw.rect(s,'#883c76',RANDOM,border_radius=13)
+        text('Случайный нож',16,*RANDOM.center,'#ffecac')
         for j,r in enumerate(TABS):
             p.draw.rect(s,'#965bea' if self.tab==j else '#392854',r,border_radius=12)
             text(('Ножи','Фоны','Следы')[j]+'  '+str(len(CATEGORIES[j])),16,*r.center)

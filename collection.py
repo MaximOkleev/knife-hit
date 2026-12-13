@@ -23,6 +23,25 @@ def sprite(i):
     def gem(x,y,r,c):
         shape(c,(x,y-r),(x+r,y),(x,y+r),(x-r,y))
         shape('white',(x,y-r),(x,y),(x-r,y))
+    if i in SERIES_INFO:
+        world,rank=SERIES_INFO[i]
+        catalog.paint(i,RARITY[i],s,shape,orb,gem,styles[i])
+        for d in (-1,1):
+            if world==0:
+                orb(light,d*13,23,5);orb(shade,d*14,22,4)
+            elif world==1:
+                shape(light,(d*7,28),(d*12,13),(d*18,9),(d*16,22))
+            elif world==2:
+                for h in range(3):orb(gold,d*(9+4*h),24+h*3,3)
+            elif world==3:
+                shape(gold,(d*5,31),(d*12,9),(d*14,22),(d*21,14),(d*16,27))
+            elif world==4:
+                for h in range(3):orb(light,d*(9+4*h),22+(h%2)*5,4)
+            else:
+                gem(d*14,15,5,light);gem(d*18,25,4,gold)
+            if rank==4:
+                for y in (41,52,63):gem(d*10,y,3,light)
+        return s
     if i>=23: return catalog.paint(i,RARITY[i],s,shape,orb,gem,styles[i])
     if i>=6: return rare(i,s,pt,shape,orb,gem)
     profiles = [
@@ -90,6 +109,17 @@ def draw(target,i,center,angle=0,scale=1):
             r=scale*(1.4+math.sin(4*t+j))
             p.draw.line(target,styles[i][2],(x-r,y),(x+r,y))
             p.draw.line(target,"white",(x,y-r),(x,y+r))
+    if i in SERIES_INFO and scale>1:
+        import math
+        world,rank=SERIES_INFO[i]
+        for j in range(4+rank):
+            a=p.time.get_ticks()*.002*(1+world/8)+j*math.tau/(4+rank)
+            q=p.Vector2(center)+p.Vector2(scale*(31+rank),0).rotate_rad(a)
+            col=journeys.COLORS[world*4+min(3,rank)]
+            if world%2:
+                p.draw.line(target,col,q-(3,0),q+(3,0),2)
+                p.draw.line(target,col,q-(0,3),q+(0,3),2)
+            else: p.draw.circle(target,col,q,max(2,int(scale*1.7)),1)
     img = p.transform.rotozoom(sprite(i),angle,scale/4)
     target.blit(img,img.get_rect(center=center))
 
@@ -213,3 +243,15 @@ for goal,name,hue in zip(bosses.LEVELS,('Фонарь','Механика','Аг�
     tier=3 if goal<50 else 4 if goal<80 else 5
     styles.append(catalog.style(name,goal,hue,tier))
     RARITY+=(tier,)
+
+import journeys
+SERIES=[]
+for world,(_,hue,_,_,names) in enumerate(journeys.WORLDS):
+    series=[]
+    for j,name in enumerate(names.split()):
+        series.append(len(styles))
+        tier=(2,3,4,5,5)[j]
+        styles.append(catalog.style(name,min(40,10*(j+1)),hue+6*j,tier))
+        RARITY+=(tier,)
+    SERIES.append(series)
+SERIES_INFO={i:(world,j) for world,ids in enumerate(SERIES) for j,i in enumerate(ids)}

@@ -1,6 +1,7 @@
 import pygame as p
 import math, random, json, os, sys
 import effects as fx
+import journeys as jr
 import shop, player, views, bosses, icon, webbrowser
 from medals import Medals
 from pathlib import Path
@@ -40,22 +41,29 @@ import collection as art
 data={}
 progress=save.with_name('collection.json')
 levels=sorted([*range(10),*art.MILESTONES],key=lambda i:art.styles[i][1])
-groups=[levels,list(range(10,14)),art.BOSS_IDS,[]]
+groups=[levels,list(range(10,14)),art.BOSS_IDS,[],list(art.SERIES_INFO)]
+campaign=None
+route=0
+progression=[0]*6
 base_ids=levels+groups[1]+groups[2]
 store_keys={v:k for k,v in shop.KNIVES.items()}
 def available(i):
+    if i in art.SERIES_INFO:
+        world,j=art.SERIES_INFO[i]
+        return progression[world]>=art.styles[i][1]
     if i in store_keys: return store_keys[i] in wallet.owned
     if i in groups[2]: return i in wins
     return art.styles[i][1] <= (total if i in groups[1] else cleared)
 
 try:
     data=player.read(progress)
+    progression=jr.load(data)
     cleared=max(0,int(data['cleared']))
     total=max(0,int(data.get('apples',0)))
     wins=set(data.get('wins',[])).intersection(groups[2])
     audio=data.get('sound',True)
     selected=int(data['selected'])
-    if selected not in base_ids or not available(selected):
+    if selected not in base_ids+groups[4] or not available(selected):
         selected=0
 except (OSError,ValueError,TypeError,KeyError):
     cleared=selected=total=0
@@ -75,7 +83,7 @@ def update_medals(initial=False):
 
 def persist():
     player.write(progress,dict(cleared=cleared,selected=selected,apples=total,
-        wins=sorted(wins),sound=audio,medals=medals.stats,wallet=wallet.save(),profile=profile.data))
+        wins=sorted(wins),sound=audio,medals=medals.stats,wallet=wallet.save(),profile=profile.data,journeys=progression))
 
 update_medals(True)
 wallet.grant(medals.completed)
@@ -103,12 +111,14 @@ def knife(pos,a):
 open_box=p.Rect(100,674,280,52)
 collection_box=p.Rect(16,674,218,52)
 medal_box=p.Rect(246,674,218,52)
-tabs=[p.Rect(12+115*i,91,110,40) for i in range(4)]
+tabs=[p.Rect(6+94*i,91,92,40) for i in range(5)]
 def pages():
+    if page==4: return 6
     return max(1,(len(groups[page])+7)//8)
 
 def slots():
-    for j,i in enumerate(groups[page][offset*8:offset*8+8]):
+    listed=art.SERIES[offset] if page==4 else groups[page][offset*8:offset*8+8]
+    for j,i in enumerate(listed):
         yield i,p.Rect(16+j%2*228,139+j//2*110,220,104)
 
 def rarity(i,x,y):
@@ -118,10 +128,12 @@ def rarity(i,x,y):
 def gallery():
     screen.blit(bg,(0,0))
     text('КОЛЛЕКЦИЯ',38,240,31)
-    text(f'Коллекция {sum(map(available,base_ids))}/39    Куплено {len(groups[3])}/48    Яблоки {total}',16,240,67)
+    title=f'Все ножи: {sum(map(available,range(len(art.styles))))}/{len(art.styles)}    •    В разделе: {sum(map(available,groups[page]))}/{48 if page==3 else len(groups[page])}'
+    if page==4: title=jr.WORLDS[offset][0]+'    •    '+str(sum(map(available,art.SERIES[offset])))+'/5'
+    text(title,16,240,67,views.GOLD)
     for j,r in enumerate(tabs):
         p.draw.rect(screen,(134,76,210) if j==page else (56,38,86),r,border_radius=13)
-        text(('Уровни','Яблоки','Боссы','Куплено')[j],16,*r.center)
+        text(('Уровни','Яблоки','Боссы','Куплено','Серии')[j],16,*r.center)
     for i,r in slots():
         name,goal,accent,*_=art.styles[i]
         active=i==equipped()
@@ -133,6 +145,7 @@ def gallery():
         text(name,16,x+25,y+21,accent)
         rarity(i,x+25,y+47)
         status='Выбран' if active else 'Выбрать' if available(i) else (
+            ('За полную серию' if i==art.SERIES[offset][-1] else f'Этап {goal}') if page==4 else
             f'Яблоки: {total} / {goal}' if page==1 else
             f'{fx.NAMES[art.BOSS_IDS.index(i)]} • ур. {goal}' if page==2 else f'Пройди уровень {goal}')
         text(status,16,x,y+83,(255,231,165) if active else (202,185,225))
@@ -140,7 +153,7 @@ def gallery():
     if not groups[page]:
         text('Здесь появятся купленные ножи',20,240,339)
         text('Загляни в магазин в главном меню',16,240,375)
-    text((f'Пройдено уровней подряд: {cleared}','Считаются только собранные яблоки','Победи босса, чтобы получить нож','Покупки можно выбирать бесплатно')[page],16,240,648)
+    text((f'Пройдено уровней подряд: {cleared}','Считаются только собранные яблоки','Победи босса, чтобы получить нож','Покупки можно выбирать бесплатно','Заверши испытание, чтобы собрать серию')[page],16,240,648)
     button('НАЗАД',700)
 
 def apple(pos,gold=False):
@@ -162,7 +175,7 @@ def burst(pos,col,n):
 def stage_setup():
     global stuck, apples, remaining, angle, flight, shake, transition, elapsed
     global boss,golden,spin
-    boss=fx.boss(stage)
+    boss=fx.boss(stage) if campaign is None else jr.boss(campaign,stage)
     stuck=[math.pi*1.5+i*.35 for i in range(min(stage-1,4))]
     # Leave room for the widest knife and the apple's leaf.
     apples=[]
@@ -174,7 +187,9 @@ def stage_setup():
     spin=0
     remaining=min(5+stage,10); angle=0.; flight=None; shake=0.; transition=0.; elapsed=0.
 
-def start(count=True):
+def start(count=True,world=None,first=1):
+    global campaign
+    campaign=world
     global chain
     chain=player.Chain()
     if count: profile.add("games")
@@ -182,13 +197,13 @@ def start(count=True):
     revived=False
     medals.streak=0
     notice=None;timer=0
-    stage=1;score=0;collected=0;state='play';fall=0.;particles.clear();stage_setup()
+    stage=first;score=0;collected=0;state='play';fall=0.;particles.clear();stage_setup()
 
 def distance(a,b): return abs((a-b+math.pi)%math.tau-math.pi)
 
 def record():
     global best
-    if score>best:
+    if campaign is None and score>best:
         best=score
         try: player.write(save,{'best':best})
         except OSError: pass
@@ -276,7 +291,10 @@ while running:
             fx.sound('hit',audio)
         if e.type==p.QUIT: running=False
         if e.type==p.KEYDOWN and e.key==p.K_ESCAPE:
-            if state=='preview': state=parent
+            if state=='journeys': state='menu'
+            elif state in ('route','finished'): state='journeys'
+            elif state=='lottery': state='shop'
+            elif state=='preview': state=parent
             elif state in ('gallery','medals','shop',*views.PANELS): state=previous
             elif state=='play': state='pause'
             elif state=='pause': state='play'
@@ -291,7 +309,39 @@ while running:
         click=e.type==p.MOUSEBUTTONDOWN and e.button==1
         space=e.type==p.KEYDOWN and e.key in (p.K_SPACE,p.K_RETURN)
         if click or space:
-            if state in (*views.PANELS,'preview'):
+            if state=='menu' and click and jr.ENTRY.collidepoint(e.pos):
+                state='journeys'
+            elif state=='journeys':
+                if space or open_box.collidepoint(e.pos): state='menu'
+                else:
+                    for j,r in enumerate(jr.CARDS):
+                        if r.collidepoint(e.pos): route=j;state='route'
+            elif state=='route':
+                if click and open_box.collidepoint(e.pos): state='journeys'
+                elif space or jr.START.collidepoint(e.pos): start(world=route,first=progression[route]%40+1)
+                else:
+                    for j,r in enumerate(jr.REWARDS):
+                        if r.collidepoint(e.pos): view_item(art.SERIES[route][j])
+            elif state=='finished':
+                if space or open_box.collidepoint(e.pos): state='journeys'
+            elif state=='lottery':
+                if space or open_box.collidepoint(e.pos): state='shop'
+                else:
+                    for j,r in enumerate(shop.DRAW_ROWS):
+                        if not r.collidepoint(e.pos): continue
+                        if wallet.confirm!=j and wallet.pool(j):
+                            wallet.confirm=j
+                        else:
+                            item=wallet.draw_random(j,total)
+                            if item is None: toast(wallet.message)
+                            else:
+                                persist()
+                                view_item(item)
+                                fx.sound('reward',audio)
+                                toast('Новый нож: '+art.styles[item][0])
+            elif state in ('over','pause') and click and jr.EXIT.collidepoint(e.pos):
+                state='journeys' if campaign is not None else 'menu'
+            elif state in (*views.PANELS,'preview'):
                 modal(e,space)
             elif state=='menu' and click and any(r.collidepoint(e.pos) for r in views.LINKS):
                 previous=state
@@ -300,6 +350,9 @@ while running:
                 view_item(equipped())
             elif state=='shop':
                 if space or open_box.collidepoint(e.pos): state=previous
+                elif shop.RANDOM.collidepoint(e.pos):
+                    wallet.confirm=None
+                    state='lottery'
                 elif wallet.tab==0 and any(r.collidepoint(e.pos) for _,r in wallet.entries()):
                     view_item(next(shop.KNIVES[i] for i,r in wallet.entries() if r.collidepoint(e.pos)))
                 else:
@@ -338,10 +391,13 @@ while running:
                 previous=state
                 groups[3]=[shop.KNIVES[k] for k in shop.CATEGORIES[0] if k in wallet.owned]
                 page=next(j for j,g in enumerate(groups) if equipped() in g)
-                offset=groups[page].index(equipped())//8
+                offset=art.SERIES_INFO[equipped()][0] if page==4 else groups[page].index(equipped())//8
                 state='gallery'
             elif state in ('menu','over'):
-                if space or p.Rect(100,553,280,54).collidepoint(e.pos): start()
+                if state=='menu':
+                    if space or jr.PLAY.collidepoint(e.pos): start()
+                elif space or p.Rect(100,553,280,54).collidepoint(e.pos):
+                    start(world=campaign,first=stage if campaign is not None else 1)
             elif state=='pause':
                 if space or p.Rect(100,553,280,54).collidepoint(e.pos): state='play'
             elif state=='play' and flight is None and transition<=0:
@@ -359,14 +415,18 @@ while running:
         speed=1.25+.22*min(stage,8)+1.55*(1-math.exp(-max(0,stage-8)/42))
         direction=1 if stage%2 else -1
         if stage>=3: direction*=1 if math.sin(elapsed*.8)>-.45 else -1
-        velocity=fx.motion(boss,spin,remaining,flight is not None) if boss is not None else speed*direction*(1+.25*math.sin(elapsed*2))
+        velocity=jr.motion(campaign,stage,spin,remaining) if campaign is not None else fx.motion(boss,spin,remaining,flight is not None) if boss is not None else speed*direction*(1+.25*math.sin(elapsed*2))
         if transition<=0: angle=(angle+dt*velocity*(.53 if chain.slow else 1))%math.tau
         shake=max(0,shake-dt*35)
         if transition>0:
             if unlocked and duration-transition<.6<=duration-transition+dt:
                 fx.sound('reward',audio)
             transition-=dt
-            if transition<=0: stage+=1;stage_setup();chain.flash=0
+            if transition<=0:
+                if campaign is not None and stage==40:
+                    state='finished'
+                else:
+                    stage+=1;stage_setup();chain.flash=0
         elif flight is not None:
             flight-=dt*1500
             if flight<=C.y+R:
@@ -407,9 +467,17 @@ while running:
                         profile.add('stages')
                         if boss is not None: profile.add('bosses')
                         medals.finish(elapsed,boss)
-                        unlocked=reward(stage)
-                        extra=unlocked
-                        if boss is not None and art.BOSS_IDS[boss] not in wins:
+                        if campaign is not None:
+                            earned=jr.advance(progression,campaign,stage)
+                            unlocked=extra=None
+                            if earned:
+                                selected=unlocked=art.SERIES[campaign][earned[-1]]
+                                extra=art.SERIES[campaign][earned[0]]
+                                wallet.active[0]=-1
+                        else:
+                            unlocked=reward(stage)
+                            extra=unlocked
+                        if campaign is None and boss is not None and art.BOSS_IDS[boss] not in wins:
                             wallet.active[0]=-1
                             selected=unlocked=art.BOSS_IDS[boss]
                             wins.add(selected)
@@ -429,8 +497,8 @@ while running:
             q[0]+=q[1]*dt;q[1].y+=420*dt;q[2]-=dt
             if q[2]<=0: particles.remove(q)
     location=wallet.active[1]
-    screen.blit(bg if location<0 else shop.scene(location),(0,0))
-    for i in range(8 if location<0 else 0):
+    screen.blit(jr.background(campaign) if campaign is not None else bg if location<0 else shop.scene(location),(0,0))
+    for i in range(8 if location<0 and campaign is None else 0):
         x=30+i*65;p.draw.line(screen,(42,29,70),(240,270),(x-30,760),2)
     center=C+p.Vector2(random.uniform(-shake,shake),random.uniform(-shake,shake))
     if transition<=0:
@@ -456,16 +524,19 @@ while running:
     if state=='play':
         if flight is not None and wallet.active[2]>=0: shop.trail(screen,240,flight+62,wallet.active[2])
         if transition<=0: knife(p.Vector2(240,flight if flight is not None else 620),math.pi/2)
-        text('УРОВЕНЬ '+str(stage),20,240,42)
+        if campaign is None: text('УРОВЕНЬ '+str(stage),20,240,42)
+        else:
+            text(jr.WORLDS[campaign][0],16,240,20,jr.COLORS[campaign*4])
+            text(f'ЭТАП {stage}/40',20,240,43)
         if boss is not None and transition<=0:
-            text('БОСС  •  '+fx.NAMES[boss].upper(),20,240,478,fx.COLORS[boss])
+            text(('БОСС  •  ' if campaign is None else 'СТРАЖ  •  ')+fx.NAMES[boss].upper(),20,240,478,fx.COLORS[boss])
         if transition<=0:
             if boss in (9,10,11,16): text('Избегай красных участков',16,240,500)
             if chain.combo: text('Серия '+str(chain.combo),16,73,78,views.GOLD)
             if chain.slow: text('Замедление',16,400,78,'#8effef')
             if chain.flash: text(chain.label,20,240,526,views.GOLD)
         text(score,26,240,74)
-        text('РЕКОРД '+str(best),16,75,45,(188,172,211))
+        text('РЕКОРД '+str(best) if campaign is None else f'Ножи {sum(map(available,art.SERIES[campaign]))}/5',16,75,45,(188,172,211))
         apple((394,45));text(total+wallet.credit,20,430,45)
         if timer>0:
             text("Открыт нож «"+art.styles[notice][0]+"»",20,240,545,p.Color(art.styles[notice][2]))
@@ -478,7 +549,9 @@ while running:
         if state=='menu':
             screen.blit(bg,(0,0))
             views.menu(screen,text,apple,best,len(wins),total+wallet.credit,equipped(),not profile.data['opened'])
-            button('ИГРАТЬ',580)
+            for rect,title,tint in [(jr.ENTRY,'ИСПЫТАНИЯ','#a04277'),(jr.PLAY,'ИГРАТЬ','#9150e2')]:
+                views.panel(screen,rect,tint)
+                text(title,20,*rect.center)
             p.draw.rect(screen,'#6643a5',shop.SHOP,border_radius=15)
             text('МАГАЗИН',20,240,639,'#ffe39a')
         elif state=='over':
@@ -489,7 +562,23 @@ while running:
                 text('Баланс: '+str(total+wallet.credit),16,240,359)
             text('ИГРА ОКОНЧЕНА',38,240,140);text('СЧЁТ',20,240,410);text(score,64,240,466);button('ЕЩЁ РАЗ',580);text('РЕКОРД: '+str(best),20,240,640)
         else: text('ПАУЗА',64,240,140);button('ПРОДОЛЖИТЬ',580)
-        if state in (*views.PANELS,'preview'):
+        if state in ('pause','over'):
+            views.panel(screen,jr.EXIT)
+            text('К испытаниям' if campaign is not None else 'В главное меню',16,*jr.EXIT.center)
+        if state in ('journeys','route','finished','lottery'):
+            screen.blit(bg,(0,0))
+            if state=='journeys': views.campaigns(screen,text,progression)
+            elif state=='route': views.route(screen,text,route,progression[route])
+            elif state=='lottery': views.lottery(screen,text,wallet,total)
+            else:
+                text('СЕРИЯ СОБРАНА',38,240,104,views.GOLD)
+                text(jr.WORLDS[campaign][0],26,240,161)
+                final=art.SERIES[campaign][-1]
+                art.draw(screen,final,(240,343),-30,3)
+                text(art.styles[final][0],26,240,530)
+                text('40 этапов   •   4 стража   •   5 ножей',20,240,590)
+            button('К ИСПЫТАНИЯМ' if state=='finished' else 'НАЗАД',700)
+        elif state in (*views.PANELS,'preview'):
             screen.blit(bg,(0,0))
             if state=='stats':
                 views.stats(screen,text,profile,medals.stats['bosses'],sum(map(available,range(len(art.styles)))))
@@ -497,6 +586,7 @@ while running:
             elif state=='settings': views.settings(screen,text,profile,audio)
             else:
                 action='Выбрать' if available(preview_idx) else 'Пока закрыто'
+                if parent=='lottery': action='Уже выбран'
                 if parent=='shop':
                     key=store_keys[preview_idx]
                     if key not in wallet.owned: action=f'Купить за {shop.ITEMS[key][2]} яблок'
