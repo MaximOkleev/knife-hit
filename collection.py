@@ -69,7 +69,7 @@ def sprite(i):
 def draw(target,i,center,angle=0,scale=1):
     if i>=6 and scale>0.8:
         import math
-        rank=(i-6)%4
+        rank=(i-6)%4 if i<14 else RARITY[i]-2
         t=p.time.get_ticks()/1000
         color=p.Color( styles[i][5] )
         if rank>=2 and scale>1:
@@ -105,8 +105,8 @@ styles.extend([
 
 def rare(i,s,pt,shape,orb,gem):
     _,_,metal,hilt,ice,fire=styles[i]
-    rank=(i-6)%4
-    garden=i>=10
+    rank=(i-6)%4 if i<14 else RARITY[i]-2
+    garden=10<=i<14 or i in (14,16,18)
     def mirror(d,c,*pts):
         shape(c,*[(d*x,y) for x,y in pts])
     for d in (-1,1):
@@ -147,6 +147,11 @@ def rare(i,s,pt,shape,orb,gem):
         m(metal,(0,33),(6,34),(4,61),(0,68))
         m(hilt,(0,35),(4,36),(3,59),(0,64))
         for y in range(39,60,6): m(fire,(0,y),(4,y-3),(0,y+3))
+    if i>=14:
+        for d in (-1,1):
+            mirror(d,metal,(4,26),(19,7+i%5*3),(17,26),(7,32))
+            gem(d*14,22,4,fire)
+        for y in range(7,22,6): gem(0,y,2,metal)
     gem(0,63,8,metal)
     gem(0,63,5,fire)
     orb(ink,0,30,9)
@@ -161,4 +166,18 @@ def rare(i,s,pt,shape,orb,gem):
         gem(0,8,5,metal)
         gem(0,8,3,fire)
     return s
+
+
+styles.extend([
+    ('Арбузный лёд',5,'#bcff88','#116748','#fffcb1','#ff4161'),
+    ('Золотая корка',10,'#ffec72','#873510','#fffbc4','#ff9815'),
+    ('Глазурь',15,'#96ffff','#a2206b','#fff5ef','#ff7bbf'),
+    ('Полярная ночь',20,'#bfffff','#1f3784','#ffffff','#46dfff'),
+    ('Магма',25,'#ffc237','#5c1135','#ffef66','#ff3812'),
+    ('Призма',50,'#c7fcff','#4634ac','#f7feff','#4fbaff'),
+    ('Горизонт',100,'#ffadfb','#220c45','#90fcff','#ab57ff'),
+])
+TIERS=('Обычный','Необычный','Редкий','Эпический','Легендарный','Мифический')
+TINT=('#e6deef','#8ff5a9','#76caff','#d6a0ff','#ffd26e','#ff829b')
+RARITY=(0,1,1,2,2,3,2,3,4,5,1,2,3,5,2,2,3,3,4,4,5)
 
