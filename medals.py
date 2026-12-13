@@ -1,6 +1,7 @@
 """Lifetime milestones and their progress screen."""
 import math
 import pygame as p
+from shop import BONUS
 
 GOALS = (
     ('Первый шаг', 'Пройди первый уровень', 1),
@@ -37,31 +38,67 @@ class Medals:
         if not initial: self.pending.extend(sorted(done-self.completed))
         self.completed=done
 
-    def draw(self,screen,text):
-        text('ДОСТИЖЕНИЯ',38,240,38)
-        text(f'Получено {len(self.completed)} из {len(GOALS)}',16,240,75,'#ffcf78')
+    def draw(self,screen,text,apple):
+        text('ДОСТИЖЕНИЯ',38,240,35)
+        text(f'{len(self.completed)} / 8   •   Награды зачисляются автоматически',16,240,74,'#ffce87')
         for i,(name,desc,goal) in enumerate(GOALS):
-            y=99+70*i
+            y=96+70*i
             done=i in self.completed
-            color='#ffce6b' if done else '#aa96e8'
-            p.draw.rect(screen,'#42315d' if done else '#2c2049',(14,y,452,65),border_radius=13)
-            p.draw.circle(screen,'#211635',(48,y+31),21)
-            points=[(48+math.sin(j*math.pi/5)*r,y+31-math.cos(j*math.pi/5)*r)
-                    for j,r in enumerate([16,7]*5)]
-            p.draw.polygon(screen,color,points,0 if done else 2)
-            text(name,20,167,y+16,color)
+            color='#ffce6b' if done else '#bda2f6'
+            rect=p.Rect(14,y,452,65)
+            p.draw.rect(screen,'#130d27',rect.move(0,3),border_radius=16)
+            p.draw.rect(screen,'#48305e' if done else '#30214e',rect,border_radius=16)
+            p.draw.rect(screen,'#986344' if done else '#54377a',rect,1,border_radius=16)
+            badge(screen,i,49,y+32,done)
+            text(name,16,154,y+17,color)
             current=min(self.values[i],goal)
-            text('Готово' if done else f'{current} / {goal}',16,407,y+16,color)
-            text(desc,16,260,y+39)
-            p.draw.rect(screen,'#19132b',(80,y+55,365,4))
-            if current: p.draw.rect(screen,color,(80,y+55,round(365*current/goal),4))
+            text('Готово' if done else f'{current}/{goal}',16,303,y+17,color)
+            apple((387,y+19))
+            text('+'+str(BONUS[i]),16,430,y+17,'#ffe394')
+            text(desc,16,265,y+39)
+            p.draw.rect(screen,'#19132b',(84,y+55,360,5),border_radius=2)
+            if current: p.draw.rect(screen,color,(84,y+55,max(2,round(360*current/goal)),5),border_radius=2)
 
     def notify(self,screen,text,dt):
         if not self.pending: return
         self.time+=dt
         p.draw.rect(screen,'#422a60',(49,701,382,50),border_radius=15)
         p.draw.rect(screen,'#efbd76',(49,701,382,50),2,border_radius=15)
-        text('Достижение  •  '+GOALS[self.pending[0]][0],20,240,726,'#ffe091')
+        i=self.pending[0]
+        badge(screen,i,85,725,True)
+        text(GOALS[i][0]+'   +'+str(BONUS[i])+' яблок',16,262,726,'#ffe091')
         if self.time>=2.2:
             self.time=0
             self.pending.pop(0)
+
+
+def badge(s,i,x,y,done):
+    gold='#ffd266' if done else '#9172b9'
+    c=('#9feeee','#ff93ac','#ffd84d','#fa876d','#ffcb5c','#89defe','#a6ffbf','#ff6481')[i]
+    def poly(points,col):
+        p.draw.polygon(s,col,[(x+a,y+b) for a,b in points])
+    for d in (-1,1):
+        poly([(d*4,7),(d*14,6),(d*19,28),(d*10,24),(d*4,29)],'#ec5278' if done else '#64439a')
+    for radius,col in [(24,'#1a1031'),(22,gold),(19,'#67377e'),(16,'#251636')]:
+        p.draw.circle(s,col,(x,y),radius)
+    if i==0:
+        poly([(math.sin(j*math.pi/5)*r,-math.cos(j*math.pi/5)*r) for j,r in enumerate([15,7]*5)],c)
+    elif i==1:
+        for r in (13,8,3): p.draw.circle(s,c,(x,y),r,3)
+    elif i==2:
+        poly([(2,-14),(-10,3),(-1,3),(-4,14),(11,-4),(3,-4),(8,-14)],c)
+    elif i==3:
+        poly([(-13,-8),(0,-13),(13,-8),(10,6),(0,14),(-10,6)],c)
+        poly([(0,-10),(10,-6),(7,5),(0,10)],'#a34269')
+    elif i==4:
+        poly([(-14,-8),(-6,-2),(0,-12),(6,-2),(14,-8),(10,8),(-10,8)],c)
+        p.draw.line(s,'white',(x-9,y+5),(x+9,y+5),2)
+    elif i==5:
+        poly([(-14,-4),(-7,-11),(7,-11),(14,-4),(0,13)],c)
+        poly([(-6,-4),(6,-4),(0,13)],'#527edb')
+    elif i==6:
+        for k in (-6,3): poly([(k-5,-10),(k+5,0),(k-5,10),(k,10),(k+10,0),(k,-10)],c)
+    else:
+        for d in (-4,4): p.draw.circle(s,c,(x+d,y+3),8)
+        poly([(0,-5),(3,-13),(12,-12),(8,-6)],'#8dff80')
+    if done: p.draw.circle(s,'#fffbdd',(x-14,y-14),3)

@@ -181,3 +181,10 @@ TIERS=('Обычный','Необычный','Редкий','Эпический'
 TINT=('#e6deef','#8ff5a9','#76caff','#d6a0ff','#ffd26e','#ff829b')
 RARITY=(0,1,1,2,2,3,2,3,4,5,1,2,3,5,2,2,3,3,4,4,5)
 
+
+# Store cosmetics use separate IDs and do not count toward collection milestones.
+styles.extend([
+    ('Солнечный луч',0,'#ffed85','#ad4528','#fffbc3','#ff881e'),
+    ('Призрак',0,'#95fff4','#29204b','#ecfafb','#25dabb'),
+])
+RARITY+=(4,5)
