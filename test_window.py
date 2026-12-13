@@ -1,26 +1,29 @@
+import os
+import subprocess
+import sys
 import unittest
-from unittest.mock import patch
-import pygame as p
-import window
 
 
-class DisplayTests(unittest.TestCase):
-    def test_letterbox(self):
-        for size in [(1920,1080),(2560,1440),(600,950),(480,760),(480,1000),(800,600)]:
-            r=window.viewport(size)
-            self.assertTrue(p.Rect((0,0),size).contains(r))
-            self.assertEqual(window.logical(r.topleft,r),(0,0))
-            self.assertEqual(window.logical((r.x-1,r.y),r),(-1,-1))
-            self.assertEqual(window.logical(r.bottomright,r),(-1,-1))
-            for x,y in [(240,297),(240,580),(240,699)]:
-                q=(r.x+round(x*r.w/480),r.y+round(y*r.h/760))
-                self.assertLessEqual(max(abs(a-b) for a,b in zip(window.logical(q,r),(x,y))),1)
-
-    def test_failed_switch(self):
-        w=window.Window.__new__(window.Window)
-        w.full=False
-        surface=p.Surface(window.SIZE)
-        with patch.object(p.display,'set_mode',side_effect=[p.error('failed to create renderer'),surface]):
-            w.toggle()
-        self.assertFalse(w.full)
-        self.assertIs(w.target,surface)
+class WindowTests(unittest.TestCase):
+    def test_fixed_window(self):
+        script="""
+from pathlib import Path
+import tempfile
+with tempfile.TemporaryDirectory() as folder:
+    src=Path('main.py').read_text(encoding='utf8')
+    __file__=str(Path(folder)/'main.py')
+    init,body=src.split('while running:')
+    exec(init)
+    frame=compile('if True:'+body.split('\\npersist()\\np.quit()')[0],'frame','exec')
+    for event in (p.event.Event(p.KEYDOWN,key=p.K_F11),
+                  p.event.Event(p.MOUSEBUTTONDOWN,button=1,pos=views.LINKS[2].center),
+                  p.event.Event(p.KEYDOWN,key=p.K_F11)):
+        p.event.post(event)
+        exec(frame)
+        assert p.display.get_window_size()==(480,760)
+        assert not screen.get_flags() & p.FULLSCREEN
+    assert state=='settings'
+    p.quit()
+"""
+        subprocess.run([sys.executable,'-c',script],check=True,
+                       env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy'))

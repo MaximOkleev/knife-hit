@@ -12,9 +12,8 @@ LINKS=[p.Rect(15+i*152,488,146,47) for i in range(3)]
 OPEN=p.Rect(72,260,336,49)
 TASKS=[p.Rect(18,362+i*94,444,83) for i in range(3)]
 VOLUME=p.Rect(64,186,352,36)
-FULL=p.Rect(38,268,404,58)
-CHECK=p.Rect(38,364,404,58)
-DOWNLOAD=p.Rect(38,438,404,58)
+CHECK=p.Rect(38,300,404,58)
+DOWNLOAD=p.Rect(38,383,404,58)
 FILTERS=[p.Rect(14+i*228,632,224,36) for i in range(2)]
 BUY=p.Rect(62,570,356,64)
 
@@ -47,7 +46,7 @@ def menu(s,text,apple,best,wins,balance,idx,ready):
         panel(s,r,'#523874' if i else '#853f79')
         text(('Награды','Статистика','Настройки')[i],16,*r.center)
         if i==0 and ready: p.draw.circle(s,GOLD,(r.right-12,r.top+9),5)
-    text('Пробел — играть    •    F11 — полный экран',16,240,744,MUTED)
+    text('Пробел — играть    •    M — звук',16,240,744,MUTED)
 
 def daily(s,text,profile):
     d=profile.data
@@ -97,19 +96,18 @@ def stats(s,text,profile,defeated,owned):
         text(label,16,144,r.centery)
         text(value,16,354,r.centery,GOLD)
 
-def settings(s,text,profile,audio,full):
+def settings(s,text,profile,audio):
     text('НАСТРОЙКИ',38,240,52)
     text('Громкость  •  '+(str(profile.volume)+'%' if audio else 'выкл.'),20,240,142)
     p.draw.line(s,'#56427e',(64,204),(416,204),10)
     x=64+round(profile.volume*3.52)
     p.draw.line(s,GOLD,(64,204),(x,204),10)
     p.draw.circle(s,'white',(x,204),12)
-    for r,label in [(FULL,'Оконный режим' if full else 'На весь экран  •  F11'),
-                    (CHECK,'Проверить обновления'),(DOWNLOAD,'Релизы на GitHub')]:
+    for r,label in [(CHECK,'Проверить обновления'),(DOWNLOAD,'Релизы на GitHub')]:
         panel(s,r)
         text(label,20,*r.center)
-    text('v'+player.VERSION+'   •   '+player.update,16,240,546,GOLD)
-    text('M — включить или выключить звук',16,240,601,MUTED)
+    text('v'+player.VERSION+'   •   '+player.update,16,240,501,GOLD)
+    text('M — включить или выключить звук',16,240,571,MUTED)
 
 def preview(s,text,i,action):
     t=p.time.get_ticks()*.001

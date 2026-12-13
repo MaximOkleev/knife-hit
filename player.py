@@ -7,25 +7,46 @@ import threading
 import urllib.request
 import re
 
-VERSION='1.4.1'
+VERSION='1.4.2'
 LATEST='https://github.com/MaximOkleev/knife-hit/releases/latest'
 update='Проверка…'
+
+def latest_tag():
+    headers={'User-Agent':'KnifeHit/'+VERSION}
+    limited=False
+    for url in (LATEST,'https://api.github.com/repos/MaximOkleev/knife-hit/releases/latest'):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=6) as res:
+                if url==LATEST:
+                    tag=res.geturl().rstrip('/').split('/releases/tag/')[-1]
+                else:
+                    tag=json.loads(res.read(256000))['tag_name']
+                if isinstance(tag,str) and re.fullmatch(r'v?[0-9]+[.][0-9]+[.][0-9]+',tag):
+                    return tag.lstrip('v')
+        except urllib.error.HTTPError as error:
+            limited |= error.code==429 or (error.code==403 and
+                (error.headers.get('X-RateLimit-Remaining')=='0' or 'rate limit' in str(error.reason).lower()))
+        except (OSError,ValueError,TypeError,KeyError):
+            continue
+    if limited: raise RuntimeError('Лимит GitHub. Повторите позже')
+    raise RuntimeError('Не удалось проверить версию')
 
 def check_version():
     global update
     try:
-        req=urllib.request.Request('https://api.github.com/repos/MaximOkleev/knife-hit/releases/latest',
-                                   headers={'User-Agent':'KnifeHit/'+VERSION})
-        with urllib.request.urlopen(req,timeout=5) as res:
-            tag=json.loads(res.read(256000))['tag_name'].lstrip('v')
-        if not re.fullmatch(r'\d+\.\d+\.\d+',tag): raise ValueError()
+        tag=latest_tag()
         newer=tuple(map(int,tag.split('.')))>tuple(map(int,VERSION.split('.')))
         update='Доступна '+tag if newer else 'Версия актуальна'
-    except (OSError,ValueError,KeyError,TypeError):
-        update='Нет связи с GitHub'
+    except RuntimeError as err:
+        update=str(err)
 
+_worker=None
 def check_async():
-    threading.Thread(target=check_version,daemon=True).start()
+    global update,_worker
+    if _worker and _worker.is_alive(): return
+    update='Проверка…'
+    _worker=threading.Thread(target=check_version,daemon=True)
+    _worker.start()
 
 def read(path):
     for candidate in (path,path.with_suffix('.bak')):

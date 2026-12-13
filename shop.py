@@ -4,7 +4,7 @@ from functools import lru_cache
 import math
 import pygame as p
 import collection as art
-import catalog, scenery, window
+import catalog, scenery
 
 BONUS=(5,15,20,30,50,35,60,100)
 ITEMS=(
@@ -144,7 +144,7 @@ class Wallet:
             x,y=r.centerx,r.top
             active=i in self.active
             p.draw.rect(s,'#39275a',r,border_radius=18)
-            if active or r.collidepoint(window.mouse()):
+            if active or r.collidepoint(p.mouse.get_pos()):
                 p.draw.rect(s,c,r,2,border_radius=18)
             if i in KNIVES: art.draw(s,KNIVES[i],(x,y+37),-64,1.11)
             elif i in WORLDS: s.blit(preview(i),(x-84,y+6))
