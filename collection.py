@@ -206,3 +206,10 @@ for goal,name,hue,tier in [
     MILESTONES.append(len(styles))
     styles.append(catalog.style(name,goal,hue,tier))
     RARITY+=(tier,)
+import bosses
+BOSS_IDS=list(range(14,21))
+for goal,name,hue in zip(bosses.LEVELS,('Фонарь','Механика','Агава','Пепперони','Кольца','Изотоп','Разлом','Ирис','Плазма','Чешуя'),(25,210,110,4,36,77,276,184,12,339)):
+    BOSS_IDS.append(len(styles))
+    tier=3 if goal<50 else 4 if goal<80 else 5
+    styles.append(catalog.style(name,goal,hue,tier))
+    RARITY+=(tier,)

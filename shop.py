@@ -53,6 +53,7 @@ class Wallet:
         self.paid=set(data.get('paid',[]))
         self.message=''
         self.tab=self.page=0
+        self.tier=self.price=-1
 
     def save(self):
         return dict(owned=sorted(self.owned),active=self.active,day=self.day,
@@ -71,8 +72,13 @@ class Wallet:
         self.credit-=cost
         return True
 
+    def filtered(self):
+        return [i for i in CATEGORIES[self.tab]
+                if (self.tab!=0 or self.tier<0 or art.RARITY[KNIVES[i]]==self.tier)
+                and (self.price<0 or (0 if ITEMS[i][2]<=30 else 1 if ITEMS[i][2]<=100 else 2)==self.price)]
+
     def count(self):
-        return (len(CATEGORIES[self.tab])+5)//6
+        return max(1,(len(self.filtered())+5)//6)
 
     def turn(self,delta):
         self.page=(self.page+delta)%self.count()
@@ -80,9 +86,27 @@ class Wallet:
 
     def entries(self):
         start=self.page*6
-        return zip(CATEGORIES[self.tab][start:start+6],CARDS)
+        return zip(self.filtered()[start:start+6],CARDS)
+
+    def buy(self,i,total):
+        if i not in self.owned:
+            if not self.spend(total,ITEMS[i][2]): return False
+            self.owned.add(i)
+        slot=self.tab
+        self.active[slot]=-1 if self.active[slot]==i else i
+        self.message='Снято' if self.active[slot]<0 else 'Выбрано: '+ITEMS[i][1]
+        return True
 
     def click(self,pos,total):
+        from views import FILTERS
+        if FILTERS[0].collidepoint(pos) and self.tab==0:
+            self.tier=(self.tier+2)%7-1
+            self.page=0
+            return False
+        if FILTERS[1].collidepoint(pos):
+            self.price=(self.price+2)%4-1
+            self.page=0
+            return False
         for j,r in enumerate(TABS):
             if r.collidepoint(pos):
                 self.tab=j
@@ -102,13 +126,7 @@ class Wallet:
             return True
         for i,r in self.entries():
             if r.collidepoint(pos):
-                if i not in self.owned:
-                    if not self.spend(total,ITEMS[i][2]): return False
-                    self.owned.add(i)
-                slot=self.tab
-                self.active[slot]=-1 if self.active[slot]==i else i
-                self.message='Снято' if self.active[slot]<0 else 'Выбрано: '+ITEMS[i][1]
-                return True
+                return self.buy(i,total)
         return False
 
     def draw(self,s,text,apple,total):
@@ -136,7 +154,13 @@ class Wallet:
                 text('Снять' if active else 'Выбрать',16,x,y+111)
             else:
                 apple((x-46,y+111));text('Купить '+str(price),16,x+16,y+111)
-        text(self.message or 'Покупка сразу включит выбранный предмет',16,240,650,'#ffdda0')
+        from views import FILTERS
+        if not self.filtered(): text('Нет предметов с такими фильтрами',20,240,370)
+        for j,r in enumerate(FILTERS):
+            p.draw.rect(s,'#573579',r,border_radius=10)
+            label=('Все редкости' if self.tier<0 else art.TIERS[self.tier]) if self.tab==0 else 'Все предметы'
+            if j: label=('До 30','31–100','Свыше 100','Все цены')[self.price]
+            text(label,16,*r.center,'#ffdda0')
 
 @lru_cache(maxsize=3)
 def scene(i):

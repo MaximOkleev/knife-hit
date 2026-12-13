@@ -9,6 +9,11 @@ import pygame as p
 NAMES = ('Арбуз','Сыр','Пончик','Лёд','Лава','Алмаз','Чёрная дыра')
 LEVELS = (5,10,15,20,25,50,100)
 COLORS = ('#ff4864','#ffcb44','#ff80af','#75eaff','#ff5929','#76acff','#bd78ff')
+import bosses
+NAMES+=bosses.NAMES
+LEVELS+=bosses.LEVELS
+COLORS+=bosses.COLORS
+volume=.8
 V = p.Vector2
 
 def boss(level):
@@ -16,9 +21,11 @@ def boss(level):
         return None
     if level in LEVELS:
         return LEVELS.index(level)
-    return (level // 5 - 1) % (5 if level < 50 else 6)
+    pool=[i for i,n in enumerate(LEVELS) if n<level]
+    return pool[(level//5-1)%len(pool)]
 
-def motion(b,t,left):
+def motion(b,t,left,flying=False):
+    if b>=7: return bosses.speed(b,t,left,flying)
     if b == 0: return 2.3 + .45*math.sin(3*t)
     if b == 1: return -2.6 + 1.65*math.cos(3*t)
     if b == 2: return min(4.5,1.4+t*.38)
@@ -36,6 +43,9 @@ def disc(b):
     def point(r,a): return c+V(r,0).rotate(a)
     def dot(r,a,size,col): p.draw.circle(s,col,point(r,a),size)
     ring(105,'#190e2d')
+    if b is not None and b>=7:
+        bosses.draw(s,b)
+        return s
     if b is None:
         for r,col in [(102,'#753522'),(95,'#ad5835'),(87,'#ffcf89'),(82,'#eaa05d')]: ring(r,col)
         for j in range(38):
@@ -91,6 +101,7 @@ def disc(b):
 def target(screen,center,b,angle,t):
     img=p.transform.rotate(disc(b),-math.degrees(angle))
     screen.blit(img,img.get_rect(center=center))
+    bosses.overlay(screen,center,b,angle,t)
     if b in (4,6):
         p.draw.circle(screen,'#ffcd79' if b==4 else '#ffd6ff',center,101,2+round(1.5*math.sin(t*4)))
 
@@ -133,4 +144,6 @@ def noise(kind):
 def sound(kind,enabled):
     if enabled and p.mixer.get_init():
         clip=noise(kind)
-        if clip: clip.play()
+        if clip:
+            clip.set_volume(volume)
+            clip.play()

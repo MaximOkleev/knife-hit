@@ -5,3 +5,8 @@ record.json
 collection.json
 .vscode/
 .idea/
+*.bak
+*.tmp
+build/
+dist/
+*.spec
