@@ -1,4 +1,4 @@
-# Knife Hit · Звёздный сезон · 1.4.0
+# Knife Hit · Звёздный сезон · 1.4.1
 
 Аркада на Python и Pygame. Попади в свободный участок вращающегося бревна и используй все ножи, чтобы пройти уровень. Попадание в другой нож завершает партию.
 
@@ -14,7 +14,7 @@
 
 ## Быстрый старт
 
-**Windows x64** · [Скачать KnifeHit-1.4.0.exe](https://github.com/MaximOkleev/knife-hit/releases/download/v1.4.0/KnifeHit-1.4.0.exe) и запустить двойным щелчком. Python и Pygame входят в сборку. Файл без цифровой подписи. Версия 1.4.0 подхватит сохранения из предыдущего EXE в `%LOCALAPPDATA%\KnifeHit`.
+**Windows x64** · [Скачать KnifeHit-1.4.1.exe](https://github.com/MaximOkleev/knife-hit/releases/download/v1.4.1/KnifeHit-1.4.1.exe) и запустить двойным щелчком. Python и Pygame входят в сборку. Файл без цифровой подписи. Версия 1.4.1 подхватит сохранения из предыдущего EXE в `%LOCALAPPDATA%\KnifeHit`.
 
 ### Запуск из исходников
 

@@ -1,20 +1,21 @@
 import pygame as p
 import math, random, json, os, sys
 import effects as fx
-import shop, player, views, bosses, icon, webbrowser
+import window, shop, player, views, bosses, icon, webbrowser
 from medals import Medals
 from pathlib import Path
 
 p.init()
 W,H=480,760
-screen=p.display.set_mode((W,H))
+display=window.Window()
+screen=display.canvas
 p.display.set_caption('Knife Hit • '+player.VERSION)
 p.display.set_icon(icon.icon())
-full=False
 def toggle():
-    global full,screen
-    full=not full
-    screen=p.display.set_mode((W,H),p.FULLSCREEN|p.SCALED if full else 0)
+    was_full=display.full
+    display.toggle()
+    if not was_full and not display.full:
+        toast('Полный экран недоступен. Оконный режим')
 
 clock=p.time.Clock()
 fonts={n:p.font.SysFont('arial',n,bold=True) for n in (16,20,26,38,64)}
@@ -132,7 +133,7 @@ def gallery():
         name,goal,accent,*_=art.styles[i]
         active=i==equipped()
         p.draw.rect(screen,(58,40,90) if active else (42,31,68),r,border_radius=16)
-        if active or r.collidepoint(p.mouse.get_pos()):
+        if active or r.collidepoint(window.mouse()):
             p.draw.rect(screen,accent,r,2,border_radius=16)
         x,y=r.centerx,r.top
         art.draw(screen,i,(r.left+35,y+44),-18,.85)
@@ -271,6 +272,9 @@ while running:
     if profile.refresh(): persist()
     popup_time=max(0,popup_time-dt)
     for e in p.event.get():
+        if e.type in (p.MOUSEBUTTONDOWN,p.MOUSEBUTTONUP,p.MOUSEMOTION):
+            e.pos=window.logical(e.pos,window.viewport(p.display.get_window_size()))
+            if e.pos==(-1,-1): continue
         if e.type==p.KEYDOWN and e.key==p.K_F11: toggle()
         if state=='settings' and e.type==p.MOUSEMOTION and e.buttons[0] and views.VOLUME.collidepoint(e.pos):
             profile.volume=round((e.pos[0]-64)/3.52)
@@ -502,7 +506,7 @@ while running:
             if state=='stats':
                 views.stats(screen,text,profile,medals.stats['bosses'],sum(map(available,range(len(art.styles)))))
             elif state=='daily': views.daily(screen,text,profile)
-            elif state=='settings': views.settings(screen,text,profile,audio,full)
+            elif state=='settings': views.settings(screen,text,profile,audio,display.full)
             else:
                 action='Выбрать' if available(preview_idx) else 'Пока закрыто'
                 if parent=='shop':
@@ -537,6 +541,6 @@ while running:
         curtain=p.Surface((W,H),p.SRCALPHA)
         curtain.fill((15,5,35,int(850*fade)))
         screen.blit(curtain,(0,0))
-    p.display.flip()
+    display.present()
 persist()
 p.quit()
