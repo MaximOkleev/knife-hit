@@ -23,6 +23,7 @@ def sprite(i):
     def gem(x,y,r,c):
         shape(c,(x,y-r),(x+r,y),(x,y+r),(x-r,y))
         shape('white',(x,y-r),(x,y),(x-r,y))
+    if i>=23: return catalog.paint(i,RARITY[i],s,shape,orb,gem,styles[i])
     if i>=6: return rare(i,s,pt,shape,orb,gem)
     profiles = [
         [(0,-22),(8,-6),(8,29)],
@@ -69,7 +70,7 @@ def sprite(i):
 def draw(target,i,center,angle=0,scale=1):
     if i>=6 and scale>0.8:
         import math
-        rank=(i-6)%4 if i<14 else RARITY[i]-2
+        rank=(i-6)%4 if i<14 else max(0,RARITY[i]-2)
         t=p.time.get_ticks()/1000
         color=p.Color( styles[i][5] )
         if rank>=2 and scale>1:
@@ -105,7 +106,7 @@ styles.extend([
 
 def rare(i,s,pt,shape,orb,gem):
     _,_,metal,hilt,ice,fire=styles[i]
-    rank=(i-6)%4 if i<14 else RARITY[i]-2
+    rank=(i-6)%4 if i<14 else max(0,RARITY[i]-2)
     garden=10<=i<14 or i in (14,16,18)
     def mirror(d,c,*pts):
         shape(c,*[(d*x,y) for x,y in pts])
@@ -188,3 +189,20 @@ styles.extend([
     ('Призрак',0,'#95fff4','#29204b','#ecfafb','#25dabb'),
 ])
 RARITY+=(4,5)
+import catalog
+
+STORE_IDS=[21,22]
+for name,price,hue in zip(catalog.NAMES,catalog.PRICES,catalog.HUES):
+    STORE_IDS.append(len(styles))
+    tier=sum(price>=n for n in (15,35,90,225,600))
+    styles.append(catalog.style(name,0,hue,tier))
+    RARITY+=(tier,)
+
+MILESTONES=[]
+for goal,name,hue,tier in [
+    (35,'Танец ветра',164,3),(65,'Закат империи',18,4),(85,'Звездопад',224,4),
+    (110,'Небесный кит',192,5),(125,'Сердце тьмы',276,5),
+    (150,'Золотой век',46,5),(175,'Алая луна',353,5),(200,'Абсолют',167,5)]:
+    MILESTONES.append(len(styles))
+    styles.append(catalog.style(name,goal,hue,tier))
+    RARITY+=(tier,)

@@ -4,6 +4,7 @@ from functools import lru_cache
 import math
 import pygame as p
 import collection as art
+import catalog, scenery
 
 BONUS=(5,15,20,30,50,35,60,100)
 ITEMS=(
@@ -16,8 +17,32 @@ ITEMS=(
 )
 SHOP=p.Rect(100,618,280,42)
 LIFE=p.Rect(72,282,336,56)
-DAILY=p.Rect(25,92,430,51)
-CARDS=[p.Rect(21+i%2*222,158+i//2*155,214,145) for i in range(6)]
+DAILY=p.Rect(22,70,436,38)
+TABS=[p.Rect(18+149*j,117,144,36) for j in range(3)]
+CARDS=[p.Rect(18+i%2*225,162+i//2*139,219,132) for i in range(6)]
+NAV=[p.Rect(22,587,112,40),p.Rect(346,587,112,40)]
+# Keep the six original item keys, even when display order changes.
+ITEMS=list(ITEMS)
+KNIVES={0:21,1:22}
+for index,price in zip(art.STORE_IDS[2:],catalog.PRICES):
+    KNIVES[len(ITEMS)]=index
+    name,_,accent,*_=art.styles[index]
+    ITEMS.append(('Нож',name,price,accent))
+WORLDS={2:0,3:1}
+for j,(name,hue) in enumerate(scenery.WORLDS):
+    WORLDS[len(ITEMS)]=j+2
+    ITEMS.append(('Локация',name,12+j*4,catalog.color(hue,.5,1)))
+TRAILS={4:0,5:1}
+for j,name in enumerate(scenery.TRAILS):
+    TRAILS[len(ITEMS)]=j+2
+    ITEMS.append(('След',name,25+j*10,catalog.color([192,18,280,43,210,165,10,322,135,270][j],.68,1)))
+CATEGORIES=[sorted(keys,key=lambda i:ITEMS[i][2]) for keys in (KNIVES,WORLDS,TRAILS)]
+
+def nav(s,text,page,count):
+    for rect,label in zip(NAV,('<  Пред.','След.  >')):
+        p.draw.rect(s,'#53368a',rect,border_radius=13)
+        text(label,16,*rect.center)
+    text(f'{page+1} / {count}',20,240,607)
 
 class Wallet:
     def __init__(self,data):
@@ -27,6 +52,7 @@ class Wallet:
         self.credit=data.get('credit',0)
         self.paid=set(data.get('paid',[]))
         self.message=''
+        self.tab=self.page=0
 
     def save(self):
         return dict(owned=sorted(self.owned),active=self.active,day=self.day,
@@ -45,7 +71,28 @@ class Wallet:
         self.credit-=cost
         return True
 
+    def count(self):
+        return (len(CATEGORIES[self.tab])+5)//6
+
+    def turn(self,delta):
+        self.page=(self.page+delta)%self.count()
+        self.message=''
+
+    def entries(self):
+        start=self.page*6
+        return zip(CATEGORIES[self.tab][start:start+6],CARDS)
+
     def click(self,pos,total):
+        for j,r in enumerate(TABS):
+            if r.collidepoint(pos):
+                self.tab=j
+                self.page=0
+                self.message=''
+                return False
+        for j,r in enumerate(NAV):
+            if r.collidepoint(pos):
+                self.turn(2*j-1)
+                return False
         if DAILY.collidepoint(pos):
             today=date.today().isoformat()
             if self.day>=today: return False
@@ -53,42 +100,47 @@ class Wallet:
             self.credit+=10
             self.message='Получено 10 яблок'
             return True
-        for i,r in enumerate(CARDS):
+        for i,r in self.entries():
             if r.collidepoint(pos):
                 if i not in self.owned:
                     if not self.spend(total,ITEMS[i][2]): return False
                     self.owned.add(i)
-                slot=i//2
+                slot=self.tab
                 self.active[slot]=-1 if self.active[slot]==i else i
                 self.message='Снято' if self.active[slot]<0 else 'Выбрано: '+ITEMS[i][1]
                 return True
         return False
 
     def draw(self,s,text,apple,total):
-        text('МАГАЗИН',38,240,32)
-        apple((185,70));text(f'Баланс: {total+self.credit}',16,262,70,'#ffe9a1')
+        text('МАГАЗИН',26,116,36)
+        apple((308,37));text(f'{total+self.credit}',20,387,37,'#ffe9a1')
         ready=self.day<date.today().isoformat()
-        p.draw.rect(s,'#874adc' if ready else '#43305f',DAILY,border_radius=16)
-        text('Забрать подарок дня  •  +10 яблок' if ready else 'Подарок дня получен',20,240,116)
-        for i,r in enumerate(CARDS):
+        p.draw.rect(s,'#874adc' if ready else '#43305f',DAILY,border_radius=14)
+        text('Забрать подарок дня  •  +10 яблок' if ready else 'Подарок дня получен',16,240,89)
+        for j,r in enumerate(TABS):
+            p.draw.rect(s,'#965bea' if self.tab==j else '#392854',r,border_radius=12)
+            text(('Ножи','Фоны','Следы')[j]+'  '+str(len(CATEGORIES[j])),16,*r.center)
+        nav(s,text,self.page,self.count())
+        for i,r in self.entries():
             kind,name,price,c=ITEMS[i]
             x,y=r.centerx,r.top
             active=i in self.active
             p.draw.rect(s,'#39275a',r,border_radius=18)
             if active or r.collidepoint(p.mouse.get_pos()):
                 p.draw.rect(s,c,r,2,border_radius=18)
-            if i<2: art.draw(s,21+i,(x,y+43),-60,1.15)
-            elif i<4: s.blit(preview(i),(x-84,y+10))
+            if i in KNIVES: art.draw(s,KNIVES[i],(x,y+37),-64,1.11)
+            elif i in WORLDS: s.blit(preview(i),(x-84,y+6))
             else: trail(s,x+49,y+20,i,True)
-            text(kind+' • '+name,16,x,y+92,c)
+            text(name,16,x,y+83,'#fff6f0')
             if i in self.owned:
-                text('Снять' if active else 'Выбрать',16,x,y+121)
+                text('Снять' if active else 'Выбрать',16,x,y+111)
             else:
-                apple((x-46,y+121));text('Купить '+str(price),16,x+16,y+121)
-        text(self.message or 'Покупка сразу включит выбранный предмет',16,240,638,'#ffdda0')
+                apple((x-46,y+111));text('Купить '+str(price),16,x+16,y+111)
+        text(self.message or 'Покупка сразу включит выбранный предмет',16,240,650,'#ffdda0')
 
-@lru_cache(None)
+@lru_cache(maxsize=3)
 def scene(i):
+    if i>=6: return scenery.landscape(WORLDS[i]-2)
     s=p.Surface((480,760))
     warm=i==2
     colors=('#482164','#ff975c') if warm else ('#0b164c','#3bdccc')
@@ -106,8 +158,4 @@ def preview(i):
     return p.transform.smoothscale(scene(i),(168,166)).subsurface((0,31,168,66))
 
 def trail(s,x,y,i,side=False):
-    for j in range(16):
-        t=p.time.get_ticks()*.012+j*.7
-        a,b=j*7,math.sin(t)*j*.55
-        q=(x-a,y+a*.4+b) if side else (x+b,y+a)
-        p.draw.circle(s,ITEMS[i][3] if j%3 else '#fff4db',q,max(1,6-j//3))
+    scenery.streak(s,x,y,TRAILS[i],ITEMS[i][3],side)

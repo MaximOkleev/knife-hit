@@ -39,19 +39,23 @@ def button(s,y):
 import collection as art
 data={}
 progress=save.with_name('collection.json')
-groups=(range(6),range(6,10),range(10,14),range(14,21))
+levels=sorted([*range(10),*art.MILESTONES],key=lambda i:art.styles[i][1])
+groups=[levels,list(range(10,14)),list(range(14,21)),[]]
+base_ids=levels+groups[1]+groups[2]
+store_keys={v:k for k,v in shop.KNIVES.items()}
 def available(i):
-    if i>=14: return i in wins
-    return art.styles[i][1] <= (total if i>=10 else cleared)
+    if i in store_keys: return store_keys[i] in wallet.owned
+    if i in groups[2]: return i in wins
+    return art.styles[i][1] <= (total if i in groups[1] else cleared)
 
 try:
     data=json.loads(progress.read_text())
     cleared=max(0,int(data['cleared']))
     total=max(0,int(data.get('apples',0)))
-    wins=set(data.get('wins',[])).intersection(groups[3])
+    wins=set(data.get('wins',[])).intersection(groups[2])
     audio=data.get('sound',True)
     selected=int(data['selected'])
-    if not 0<=selected<21 or not available(selected):
+    if selected not in base_ids or not available(selected):
         selected=0
 except (OSError,ValueError,TypeError,KeyError):
     cleared=selected=total=0
@@ -59,11 +63,11 @@ except (OSError,ValueError,TypeError,KeyError):
 
 wallet=shop.Wallet(data.get('wallet',{}) if isinstance(data,dict) else {})
 def equipped():
-    return selected if wallet.active[0]<0 else 21+wallet.active[0]
+    return selected if wallet.active[0]<0 else shop.KNIVES[wallet.active[0]]
 
 medals=Medals(data.get('medals',{}) if isinstance(data,dict) else {})
 def update_medals(initial=False):
-    medals.sync(cleared,total,len(wins),sum(map(available,range(21))),initial)
+    medals.sync(cleared,total,len(wins),sum(map(available,base_ids)),initial)
 
 
 def persist():
@@ -78,12 +82,12 @@ def reward(level=None):
     global cleared,selected,total
     if level is None:
         total+=1
-        pool=groups[2]
+        pool=groups[1]
         value=total
     else:
         if level<=cleared: return None
         cleared=value=level
-        pool=range(10)
+        pool=levels
     prize=next((i for i in pool if art.styles[i][1]==value),None)
     if prize is not None:
         selected=prize;wallet.active[0]=-1
@@ -98,9 +102,12 @@ open_box=p.Rect(100,674,280,52)
 collection_box=p.Rect(16,674,218,52)
 medal_box=p.Rect(246,674,218,52)
 tabs=[p.Rect(12+115*i,91,110,40) for i in range(4)]
+def pages():
+    return max(1,(len(groups[page])+7)//8)
+
 def slots():
-    for j,i in enumerate(groups[page]):
-        yield i,p.Rect(16+j%2*228,144+j//2*130,220,123)
+    for j,i in enumerate(groups[page][offset*8:offset*8+8]):
+        yield i,p.Rect(16+j%2*228,139+j//2*110,220,104)
 
 def rarity(i,x,y):
     rank=art.RARITY[i]
@@ -109,10 +116,10 @@ def rarity(i,x,y):
 def gallery():
     screen.blit(bg,(0,0))
     text('КОЛЛЕКЦИЯ',38,240,31)
-    text(f'Открыто {sum(map(available,range(21)))}/21     Уровни: {cleared}     Яблоки: {total}',16,240,67)
+    text(f'Коллекция {sum(map(available,base_ids))}/29    Куплено {len(groups[3])}/48    Яблоки {total}',16,240,67)
     for j,r in enumerate(tabs):
         p.draw.rect(screen,(134,76,210) if j==page else (56,38,86),r,border_radius=13)
-        text(('Основные','Уровни','Яблоки','Боссы')[j],16,*r.center)
+        text(('Уровни','Яблоки','Боссы','Куплено')[j],16,*r.center)
     for i,r in slots():
         name,goal,accent,*_=art.styles[i]
         active=i==equipped()
@@ -120,18 +127,18 @@ def gallery():
         if active or r.collidepoint(p.mouse.get_pos()):
             p.draw.rect(screen,accent,r,2,border_radius=16)
         x,y=r.centerx,r.top
-        art.draw(screen,i,(r.left+35,y+46),-15,.91)
-        text(name,16,x+25,y+29,accent)
-        rarity(i,x+25,y+57)
+        art.draw(screen,i,(r.left+35,y+44),-18,.85)
+        text(name,16,x+25,y+21,accent)
+        rarity(i,x+25,y+47)
         status='Выбран' if active else 'Выбрать' if available(i) else (
-            f'Яблоки: {total} / {goal}' if page==2 else
-            f'{fx.NAMES[i-14]} • ур. {goal}' if page==3 else f'Пройди уровень {goal}')
-        text(status,16,x,y+100,(255,231,165) if active else (202,185,225))
-    if page!=3:
-        text(('Новые ножи за пройденные уровни','Пройди указанный уровень за одну игру','Яблоки копятся между играми')[page],16,240,605)
-    else:
-        text('Победи босса,',16,354,580)
-        text('чтобы получить нож',16,354,606)
+            f'Яблоки: {total} / {goal}' if page==1 else
+            f'{fx.NAMES[i-14]} • ур. {goal}' if page==2 else f'Пройди уровень {goal}')
+        text(status,16,x,y+83,(255,231,165) if active else (202,185,225))
+    if pages()>1: shop.nav(screen,text,offset,pages())
+    if not groups[page]:
+        text('Здесь появятся купленные ножи',20,240,339)
+        text('Загляни в магазин в главном меню',16,240,375)
+    text((f'Пройдено уровней подряд: {cleared}','Считаются только собранные яблоки','Победи босса, чтобы получить нож','Покупки можно выбирать бесплатно')[page],16,240,648)
     button('НАЗАД',700)
 
 def apple(pos):
@@ -195,6 +202,10 @@ while running:
         if e.type==p.KEYDOWN and e.key==p.K_p:
             if state=='play': state='pause'
             elif state=='pause': state='play'
+        if e.type==p.MOUSEWHEEL or (e.type==p.KEYDOWN and e.key in (p.K_LEFT,p.K_RIGHT)):
+            delta=-e.y if e.type==p.MOUSEWHEEL else (1 if e.key==p.K_RIGHT else -1)
+            if state=='shop': wallet.turn(delta)
+            if state=='gallery': offset=(offset+delta)%pages()
         click=e.type==p.MOUSEBUTTONDOWN and e.button==1
         space=e.type==p.KEYDOWN and e.key in (p.K_SPACE,p.K_RETURN)
         if click or space:
@@ -220,18 +231,25 @@ while running:
                 if space or open_box.collidepoint(e.pos): state=previous
                 else:
                     for j,r in enumerate(tabs):
-                        if r.collidepoint(e.pos): page=j
+                        if r.collidepoint(e.pos): page=j;offset=0
+                    for j,r in enumerate(shop.NAV):
+                        if r.collidepoint(e.pos): offset=(offset+2*j-1)%pages()
                     for i,r in slots():
                         if r.collidepoint(e.pos) and available(i):
-                            wallet.active[0]=-1
-                            selected=i
+                            if i in store_keys:
+                                wallet.active[0]=store_keys[i]
+                            else:
+                                wallet.active[0]=-1
+                                selected=i
                             persist()
             elif state in ('menu','over','pause') and click and medal_box.collidepoint(e.pos):
                 previous=state
                 state='medals'
             elif state in ('menu','over','pause') and click and collection_box.collidepoint(e.pos):
                 previous=state
-                page=next(j for j,g in enumerate(groups) if selected in g)
+                groups[3]=[shop.KNIVES[k] for k in shop.CATEGORIES[0] if k in wallet.owned]
+                page=next(j for j,g in enumerate(groups) if equipped() in g)
+                offset=groups[page].index(equipped())//8
                 state='gallery'
             elif state in ('menu','over'):
                 if space or p.Rect(100,553,280,54).collidepoint(e.pos): start()
