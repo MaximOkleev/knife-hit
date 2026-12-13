@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+record.json
+collection.json
+.vscode/
+.idea/
