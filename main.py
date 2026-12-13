@@ -1,6 +1,7 @@
 import pygame as p
 import math, random, json, os, sys
 import effects as fx
+from medals import Medals
 from pathlib import Path
 
 p.init()
@@ -35,6 +36,7 @@ def button(s,y):
     return r
 
 import collection as art
+data={}
 progress=save.with_name('collection.json')
 groups=(range(6),range(6,10),range(10,14),range(14,21))
 def available(i):
@@ -54,9 +56,15 @@ except (OSError,ValueError,TypeError,KeyError):
     cleared=selected=total=0
     wins=set();audio=True
 
+medals=Medals(data.get('medals',{}) if isinstance(data,dict) else {})
+def update_medals(initial=False):
+    medals.sync(cleared,total,len(wins),sum(map(available,range(len(art.styles)))),initial)
+
+update_medals(True)
+
 def persist():
     tmp=progress.with_suffix('.tmp')
-    tmp.write_text(json.dumps(dict(cleared=cleared,selected=selected,apples=total,wins=sorted(wins),sound=audio)))
+    tmp.write_text(json.dumps(dict(cleared=cleared,selected=selected,apples=total,wins=sorted(wins),sound=audio,medals=medals.stats)))
     tmp.replace(progress)
 
 def reward(level=None):
@@ -79,6 +87,8 @@ def knife(pos,a):
     art.draw(screen,selected,center,90-math.degrees(a))
 
 open_box=p.Rect(100,674,280,52)
+collection_box=p.Rect(16,674,218,52)
+medal_box=p.Rect(246,674,218,52)
 tabs=[p.Rect(12+115*i,91,110,40) for i in range(4)]
 def slots():
     for j,i in enumerate(groups[page]):
@@ -145,6 +155,7 @@ def stage_setup():
 
 def start():
     global stage,score,collected,state,fall,notice,timer
+    medals.streak=0
     notice=None;timer=0
     stage=1;score=0;collected=0;state='play';fall=0.;particles.clear();stage_setup()
 
@@ -168,7 +179,7 @@ while running:
             fx.sound('hit',audio)
         if e.type==p.QUIT: running=False
         if e.type==p.KEYDOWN and e.key==p.K_ESCAPE:
-            if state=='gallery': state=previous
+            if state in ('gallery','medals'): state=previous
             elif state=='play': state='pause'
             elif state=='pause': state='play'
             else: state='menu'
@@ -178,7 +189,9 @@ while running:
         click=e.type==p.MOUSEBUTTONDOWN and e.button==1
         space=e.type==p.KEYDOWN and e.key in (p.K_SPACE,p.K_RETURN)
         if click or space:
-            if state=='gallery':
+            if state=='medals':
+                if space or open_box.collidepoint(e.pos): state=previous
+            elif state=='gallery':
                 if space or open_box.collidepoint(e.pos): state=previous
                 else:
                     for j,r in enumerate(tabs):
@@ -187,7 +200,10 @@ while running:
                         if r.collidepoint(e.pos) and available(i):
                             selected=i
                             persist()
-            elif state in ('menu','over','pause') and click and open_box.collidepoint(e.pos):
+            elif state in ('menu','over','pause') and click and medal_box.collidepoint(e.pos):
+                previous=state
+                state='medals'
+            elif state in ('menu','over','pause') and click and collection_box.collidepoint(e.pos):
                 previous=state
                 page=next(j for j,g in enumerate(groups) if selected in g)
                 state='gallery'
@@ -220,6 +236,7 @@ while running:
                     fx.sound('hit',audio)
                     stuck.append(hit);remaining-=1;score+=1;shake=7
                     burst(C+p.Vector2(0,R),(225,161,88),14)
+                    medals.hit(any(distance(hit,a)<.24 for a in apples))
                     for a in apples[:]:
                         if distance(hit,a)<.24:
                             prize=reward()
@@ -228,6 +245,7 @@ while running:
                             apples.remove(a);collected+=1;score+=5;burst(C+p.Vector2(0,R+10),(246,65,90),20)
                     record()
                     if remaining==0:
+                        medals.finish(elapsed,boss)
                         unlocked=reward(stage)
                         extra=unlocked
                         if boss is not None and 14+boss not in wins:
@@ -238,6 +256,8 @@ while running:
                         duration=transition=2.9 if unlocked else .85
                         fx.sound('break',audio)
                         burst(C,fx.COLORS[boss] if boss is not None else (222,145,78),65)
+                    update_medals()
+                    if remaining==0: persist()
                 flight=None
     elif state=='over': fall+=dt
     elif state=='menu': angle+=dt*.7
@@ -300,14 +320,21 @@ while running:
         elif state=='over':
             text('ИГРА ОКОНЧЕНА',38,240,140);text('СЧЁТ',20,240,410);text(score,64,240,466);button('ЕЩЁ РАЗ',580);text('РЕКОРД: '+str(best),20,240,640)
         else: text('ПАУЗА',64,240,140);button('ПРОДОЛЖИТЬ',580)
-        if state=='gallery': gallery()
+        if state=='medals':
+            screen.blit(bg,(0,0))
+            medals.draw(screen,text)
+            button('НАЗАД',700)
+        elif state=='gallery': gallery()
         else:
-            p.draw.rect(screen,(69,46,109),open_box,border_radius=16)
-            art.draw(screen,selected,(130,700),-35,.52)
-            text('КОЛЛЕКЦИЯ',20,250,700)
+            p.draw.rect(screen,(69,46,109),collection_box,border_radius=16)
+            p.draw.rect(screen,(96,57,102),medal_box,border_radius=16)
+            text('ДОСТИЖЕНИЯ',20,355,700,'#ffdb98')
+            art.draw(screen,selected,(41,700),-35,.52)
+            text('КОЛЛЕКЦИЯ',20,137,700)
             if state=='menu':
                 art.draw(screen,selected,(240,320+5*math.sin(now*2)),-30,2.6)
                 text(art.styles[selected][0],26,240,478,p.Color(art.styles[selected][2]))
                 rarity(selected,240,511)
+    if state=='play': medals.notify(screen,text,dt)
     p.display.flip()
 p.quit()
