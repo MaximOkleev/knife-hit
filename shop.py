@@ -19,7 +19,9 @@ SHOP=p.Rect(100,618,280,42)
 LIFE=p.Rect(72,282,336,56)
 DAILY=p.Rect(15,70,208,38)
 RANDOM=p.Rect(232,70,232,38)
-BANDS=((5,30,4),(31,100,25),(101,300,80),(301,699,240),(700,2000,550))
+RANGES=((5,30),(31,100),(101,300),(301,699),(700,2000))
+# Round each midpoint up to the next whole apple when it ends in .5.
+BANDS=tuple((lo,hi,(lo+hi+1)//2) for lo,hi in RANGES)
 DRAW_ROWS=[p.Rect(15,149+95*j,450,84) for j in range(5)]
 TABS=[p.Rect(18+149*j,117,144,36) for j in range(3)]
 CARDS=[p.Rect(18+i%2*225,162+i//2*139,219,132) for i in range(6)]

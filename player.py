@@ -7,7 +7,7 @@ import threading
 import urllib.request
 import re
 
-VERSION='1.5.0'
+VERSION='1.5.1'
 LATEST='https://github.com/MaximOkleev/knife-hit/releases/latest'
 update='Проверка…'
 

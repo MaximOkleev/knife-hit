@@ -23,14 +23,24 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(len(earned),30)
         self.assertEqual(sum(progress),240)
 
+    def test_midpoint_prices(self):
+        for j,price in enumerate((18,66,201,500,1350)):
+            self.assertEqual(shop.BANDS[j][2],price)
+            wallet=shop.Wallet({})
+            self.assertIsNone(wallet.draw_random(j,price-1))
+            self.assertEqual(wallet.credit,0)
+            self.assertIsNotNone(wallet.draw_random(j,price))
+            self.assertEqual(wallet.credit,-price)
+
     def test_shop_without_replacement(self):
         wallet=shop.Wallet({'owned':[0,1]})
         self.assertIsNone(wallet.draw_random(0,0))
         seen={21,22}
         for j,(_,_,price) in enumerate(shop.BANDS):
             while wallet.pool(j):
-                self.assertTrue(all(shop.ITEMS[i][2]>price for i in wallet.pool(j)))
+                previous=wallet.credit
                 idx=wallet.draw_random(j,50000)
+                self.assertEqual(previous-wallet.credit,price)
                 self.assertNotIn(idx,seen)
                 seen.add(idx)
                 wallet=shop.Wallet(wallet.save())
