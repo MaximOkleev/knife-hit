@@ -1,16 +1,25 @@
 name: Windows release
 on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: Existing release tag
+        required: true
+        type: string
   push:
     tags: ["v*.*.*"]
 permissions:
   contents: write
 jobs:
   build:
+    env:
+      RELEASE_TAG: ${{ inputs.version_tag || github.ref_name }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -23,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           $version = python -c "from player import VERSION;print(VERSION)"
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Version mismatch" }
+          if ($env:RELEASE_TAG -ne "v$version") { throw "Version mismatch" }
           python -m PyInstaller --onefile --windowed --name "KnifeHit-$version" --icon knife.ico main.py
           if ($LASTEXITCODE) { throw "Build failed" }
           Get-FileHash "dist/KnifeHit-$version.exe"
@@ -33,4 +42,4 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist/*.exe).FullName
-          gh release create "$env:GITHUB_REF_NAME" "$exe" --draft --verify-tag --generate-notes
+          gh release create "$env:RELEASE_TAG" "$exe" --draft --verify-tag --generate-notes
