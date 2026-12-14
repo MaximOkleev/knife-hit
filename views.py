@@ -11,9 +11,12 @@ PANELS=('daily','stats','settings')
 LINKS=[p.Rect(15+i*152,488,146,47) for i in range(3)]
 OPEN=p.Rect(72,260,336,49)
 TASKS=[p.Rect(18,362+i*94,444,83) for i in range(3)]
-VOLUME=p.Rect(64,186,352,36)
-CHECK=p.Rect(38,300,404,58)
-DOWNLOAD=p.Rect(38,383,404,58)
+VOLUME=p.Rect(64,130,353,38)
+MUSIC=p.Rect(64,216,353,38)
+CHECK=p.Rect(35,378,410,52)
+DOWNLOAD=p.Rect(35,443,410,52)
+RELEASES=p.Rect(35,508,410,47)
+CREDITS=p.Rect(47,609,386,45)
 FILTERS=[p.Rect(14+i*228,632,224,36) for i in range(2)]
 BUY=p.Rect(62,570,356,64)
 
@@ -98,16 +101,23 @@ def stats(s,text,profile,defeated,owned):
 
 def settings(s,text,profile,audio):
     text('НАСТРОЙКИ',38,240,52)
-    text('Громкость  •  '+(str(profile.volume)+'%' if audio else 'выкл.'),20,240,142)
-    p.draw.line(s,'#56427e',(64,204),(416,204),10)
-    x=64+round(profile.volume*3.52)
-    p.draw.line(s,GOLD,(64,204),(x,204),10)
-    p.draw.circle(s,'white',(x,204),12)
-    for r,label in [(CHECK,'Проверить обновления'),(DOWNLOAD,'Релизы на GitHub')]:
-        panel(s,r)
-        text(label,20,*r.center)
-    text('v'+player.VERSION+'   •   '+player.update,16,240,501,GOLD)
-    text('M — включить или выключить звук',16,240,571,MUTED)
+    for r,label,val,col in [(VOLUME,'Эффекты',profile.volume,GOLD),(MUSIC,'Музыка',profile.music,'#89e6da')]:
+        y=r.centery
+        text(f'{label}   •   {val}%',20,240,y-36,col)
+        p.draw.line(s,'#56427e',(64,y),(416,y),9)
+        x=64+round(val*3.52)
+        p.draw.line(s,col,(64,y),(x,y),9)
+        p.draw.circle(s,'white',(x,y),11)
+    text('M  •  '+('Звук включён' if audio else 'Весь звук выключен'),16,240,279,MUTED)
+    text(player.update,20,240,319,GOLD)
+    text('Успешная проверка: '+(player.last_success or 'ещё не было'),16,240,349,MUTED)
+    for r,label in [(CHECK,'Проверить обновления'),(DOWNLOAD,'Скачать обновление'),(RELEASES,'Все релизы на GitHub')]:
+        inactive=r==DOWNLOAD and not player.new_version
+        panel(s,r,'#2c2141' if inactive else '#7845b2' if r==DOWNLOAD else '#493264')
+        text(label,20,*r.center,'#998aaa' if inactive else 'white')
+    text('v'+player.VERSION+'   •   Звук и облик',16,240,594,GOLD)
+    panel(s,CREDITS)
+    text('Музыка и авторы звуков',16,*CREDITS.center,MUTED)
 
 def preview(s,text,i,action):
     t=p.time.get_ticks()*.001
@@ -179,3 +189,24 @@ def lottery(s,text,wallet,total):
         text(f'Осталось: {len(keys)}',16,202,r.y+54,MUTED)
         text(('Да, за ' if wallet.confirm==j else 'За ')+str(cost) if keys else 'Собрано',16,393,r.centery,GOLD)
     text('Выбери цену в яблоках и нажми ещё раз',16,240,642,MUTED)
+
+
+def credits(text):
+    text('ЗВУК И МУЗЫКА',38,240,56)
+    lines=[
+        'Иоганн Себастьян Бах',
+        'Прелюдия до мажор, BWV 846',
+        'Хорошо темперированный клавир, том I',
+        'Mutopia-2011/09/12-5  •  Public Domain',
+        'Набор нот — Tobias Erbsland и соавторы',
+        'Транспозиция и новое исполнение для игры',
+        'Фортепиано, арфа и виолончель',
+        'Сэмплы — nbrosowsky / tonejs-instruments',
+        'github.com/nbrosowsky/tonejs-instruments',
+        'creativecommons.org/licenses/by/3.0/',
+        'Обработка тембра, высоты и динамики',
+        'Эффекты — Kenney и OpenGameArt • CC0',
+        'Impact Sounds, Interface Sounds',
+        '100 CC0 Metal and Wood SFX']
+    for i,line in enumerate(lines):
+        text(line,20 if i in (0,6,11) else 16,240,119+37*i,GOLD if i in (0,6,11) else MUTED)

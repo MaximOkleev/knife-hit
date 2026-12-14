@@ -1,0 +1,21 @@
+Audio credits — Knife Hit 1.6.0
+
+J. S. Bach, Well-Tempered Clavier I, Prelude BWV 846. Public domain.
+Historical score: Bach-Gesellschaft Ausgabe XIV, Franz Kroll, Leipzig, 1866.
+https://imslp.org/wiki/Das_wohltemperierte_Klavier_I,_BWV_846-869_(Bach,_Johann_Sebastian)
+Public-domain digital transcription: Mutopia-2011/09/12-5, Shay Rojansky, Han-Wen Nienhuys, Tobias Erbsland and Javier Ruiz-Alma.
+https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1-a4.pdf
+The transcription's header does not identify its source edition.
+Game rendering: transposed down five semitones, adjusted timing and phrasing, piano and harp with optional cello doubling of the bass.
+
+Instrument samples: nbrosowsky, tonejs-instruments, CC BY 3.0
+https://github.com/nbrosowsky/tonejs-instruments
+https://creativecommons.org/licenses/by/3.0/
+Edited for tuning, envelopes, filtering, spatial positioning and reverb.
+
+Kenney — Impact Sounds and Interface Sounds, CC0
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/interface-sounds
+100 CC0 Metal and Wood SFX, CC0
+https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+Effects were cut, layered, filtered and level matched. The brief air movement is synthesized noise.

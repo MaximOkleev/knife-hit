@@ -4,39 +4,72 @@ import random
 from datetime import date
 from pathlib import Path
 import threading
+import os
 import urllib.request
 import re
 
-VERSION='1.5.1'
-LATEST='https://github.com/MaximOkleev/knife-hit/releases/latest'
+import time
+from datetime import datetime
+from urllib.parse import urlsplit
+from urllib.error import HTTPError
+
+VERSION='1.6.0'
+RELEASES='https://github.com/MaximOkleev/knife-hit/releases'
+LATEST=RELEASES+'/latest'
+API='https://api.github.com/repos/MaximOkleev/knife-hit/releases/latest'
 update='Проверка…'
+last_success=''
+new_version=None
+
+def version_key(tag):
+    return tuple(map(int,tag.split('.')))
 
 def latest_tag():
-    headers={'User-Agent':'KnifeHit/'+VERSION}
+    headers={'User-Agent':'KnifeHit/'+VERSION,'Cache-Control':'no-cache, no-store','Pragma':'no-cache'}
+    nonce=str(time.time_ns())
     limited=False
-    for url in (LATEST,'https://api.github.com/repos/MaximOkleev/knife-hit/releases/latest'):
+    versions=[]
+    def query(url):
+        nonlocal limited
         try:
-            with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=6) as res:
-                if url==LATEST:
-                    tag=res.geturl().rstrip('/').split('/releases/tag/')[-1]
-                else:
-                    tag=json.loads(res.read(256000))['tag_name']
-                if isinstance(tag,str) and re.fullmatch(r'v?[0-9]+[.][0-9]+[.][0-9]+',tag):
-                    return tag.lstrip('v')
-        except urllib.error.HTTPError as error:
+            request=urllib.request.Request(url+'?check='+nonce,headers=headers)
+            try:
+                with urllib.request.urlopen(request,timeout=14) as res:
+                    result=res.geturl() if url==LATEST else res.read(256000)
+            except FileNotFoundError:
+                if os.name!='nt': raise
+                from winupdates import fetch
+                result=fetch(request.full_url,headers['User-Agent'],url==LATEST)
+            if url==LATEST:
+                tag=urlsplit(result).path.rstrip('/').split('/releases/tag/')[-1]
+            else:
+                tag=json.loads(result)['tag_name']
+            if isinstance(tag,str) and re.fullmatch(r'v?[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}',tag):
+                versions.append(tag.lstrip('v'))
+        except HTTPError as error:
             limited |= error.code==429 or (error.code==403 and
                 (error.headers.get('X-RateLimit-Remaining')=='0' or 'rate limit' in str(error.reason).lower()))
         except (OSError,ValueError,TypeError,KeyError):
-            continue
+            return
+    workers=[threading.Thread(target=query,args=(u,),daemon=True) for u in (LATEST,API)]
+    for thread in workers: thread.start()
+    for thread in workers: thread.join()
+    if versions: return max(versions,key=version_key)
     if limited: raise RuntimeError('Лимит GitHub. Повторите позже')
     raise RuntimeError('Не удалось проверить версию')
 
+def download_url():
+    if new_version:
+        return f'{RELEASES}/download/v{new_version}/KnifeHit-{new_version}.exe'
+
 def check_version():
-    global update
+    global update,last_success,new_version
     try:
         tag=latest_tag()
-        newer=tuple(map(int,tag.split('.')))>tuple(map(int,VERSION.split('.')))
-        update='Доступна '+tag if newer else 'Версия актуальна'
+        newer=version_key(tag)>version_key(VERSION)
+        new_version=tag if newer else None
+        update='Доступна '+tag if new_version else 'Последний релиз: '+tag
+        last_success=datetime.now().strftime('%d.%m.%Y %H:%M')
     except RuntimeError as err:
         update=str(err)
 
@@ -81,6 +114,7 @@ class Player:
         self.stats=data.setdefault('stats',{})
         self.usage=data.setdefault('usage',{})
         self.volume=data.setdefault('volume',80)
+        self.music=data.setdefault('music',16)
         self.refresh()
 
     def refresh(self,today=None):

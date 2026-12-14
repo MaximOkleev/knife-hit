@@ -33,7 +33,7 @@ jobs:
         run: |
           $version = python -c "from player import VERSION;print(VERSION)"
           if ($env:RELEASE_TAG -ne "v$version") { throw "Version mismatch" }
-          python -m PyInstaller --onefile --windowed --name "KnifeHit-$version" --icon knife.ico main.py
+          python -m PyInstaller --onefile --windowed --name "KnifeHit-$version" --icon knife.ico --add-data "audio:audio" main.py
           if ($LASTEXITCODE) { throw "Build failed" }
           Get-FileHash "dist/KnifeHit-$version.exe"
       - name: Attach build to draft release

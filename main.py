@@ -6,6 +6,8 @@ import shop, player, views, bosses, icon, webbrowser
 from medals import Medals
 from pathlib import Path
 
+import soundscape as mix
+p.mixer.pre_init(32000,-16,2,512)
 p.init()
 W,H=480,760
 screen=p.display.set_mode((W,H))
@@ -70,7 +72,9 @@ except (OSError,ValueError,TypeError,KeyError):
     wins=set();audio=True
 
 profile=player.Player(data.get('profile',{}))
-fx.volume=profile.volume/100
+mix.volume=profile.volume/100
+player.last_success=profile.data.get('last_success','')
+mix.init()
 chain=player.Chain()
 wallet=shop.Wallet(data.get('wallet',{}) if isinstance(data,dict) else {})
 def equipped():
@@ -148,7 +152,7 @@ def gallery():
             ('За полную серию' if i==art.SERIES[offset][-1] else f'Этап {goal}') if page==4 else
             f'Яблоки: {total} / {goal}' if page==1 else
             f'{fx.NAMES[art.BOSS_IDS.index(i)]} • ур. {goal}' if page==2 else f'Пройди уровень {goal}')
-        text(status,16,x,y+83,(255,231,165) if active else (202,185,225))
+        text(status,16,x+19,y+83,(255,231,165) if active else (202,185,225))
     if pages()>1: shop.nav(screen,text,offset,pages())
     if not groups[page]:
         text('Здесь появятся купленные ножи',20,240,339)
@@ -223,6 +227,18 @@ def view_item(idx):
     parent=state
     state='preview'
 
+def adjust_volume(pos):
+    global audio
+    for rect,key in [(views.VOLUME,'volume'),(views.MUSIC,'music')]:
+        if rect.collidepoint(pos):
+            value=round((pos[0]-64)/3.52)
+            setattr(profile,key,value)
+            profile.data[key]=value
+            mix.volume=profile.volume/100
+            if value: audio=True
+            return True
+    return False
+
 def modal(e,space):
     global state,selected,audio
     if space or open_box.collidepoint(e.pos):
@@ -230,26 +246,25 @@ def modal(e,space):
         return
     pos=e.pos
     if state=='settings':
-        if views.VOLUME.collidepoint(pos):
-            profile.volume=round((pos[0]-64)/3.52)
-            profile.data['volume']=profile.volume
-            fx.volume=profile.volume/100
-            audio=profile.volume>0
-            fx.sound('hit',audio)
+        if adjust_volume(pos):
+            if views.VOLUME.collidepoint(pos): mix.sound('hit',audio)
             persist()
         elif views.CHECK.collidepoint(pos): player.check_async()
-        elif views.DOWNLOAD.collidepoint(pos): webbrowser.open(player.LATEST)
+        elif views.DOWNLOAD.collidepoint(pos) and player.new_version:
+            webbrowser.open(player.download_url())
+        elif views.RELEASES.collidepoint(pos): webbrowser.open(player.RELEASES)
+        elif views.CREDITS.collidepoint(pos): state='credits'
     elif state=='daily':
         if views.OPEN.collidepoint(pos):
             result=profile.open(wallet,shop.ITEMS)
             if result:
                 rank,label=result
                 toast(player.CHESTS[rank]+' • '+label,player.TINT[rank])
-                fx.sound('reward',audio)
+                mix.sound('reward',audio)
                 persist()
         for r,i in zip(views.TASKS,profile.data['quests']):
             if r.collidepoint(pos) and profile.claim(i,wallet):
-                fx.sound('apple',audio)
+                mix.sound('apple',audio)
                 toast('Задание выполнено  •  +15 яблок')
                 persist()
     elif state=='preview' and views.BUY.collidepoint(pos):
@@ -264,7 +279,7 @@ def modal(e,space):
             toast('Выбран нож «'+art.styles[preview_idx][0]+'»')
         else: return
         persist()
-        fx.sound('reward',audio)
+        mix.sound('reward',audio)
         state=parent
         toast(popup)
 
@@ -276,22 +291,23 @@ if __name__=='__main__' and os.environ.get('SDL_VIDEODRIVER')!='dummy':
 running=True
 while running:
     dt=min(clock.tick(60)/1000,.035)
+    if player.last_success and profile.data.get('last_success')!=player.last_success:
+        profile.data['last_success']=player.last_success
+        persist()
     if profile.refresh(): persist()
     popup_time=max(0,popup_time-dt)
     for e in p.event.get():
-        if state=='settings' and e.type==p.MOUSEMOTION and e.buttons[0] and views.VOLUME.collidepoint(e.pos):
-            profile.volume=round((e.pos[0]-64)/3.52)
-            profile.data['volume']=profile.volume
-            fx.volume=profile.volume/100
-            audio=profile.volume>0
+        if state=='settings' and e.type==p.MOUSEMOTION and e.buttons[0]:
+            adjust_volume(e.pos)
         if state=='settings' and e.type==p.MOUSEBUTTONUP: persist()
         if e.type==p.KEYDOWN and e.key==p.K_m:
             audio=not audio
             persist()
-            fx.sound('hit',audio)
+            mix.sound('hit',audio)
         if e.type==p.QUIT: running=False
         if e.type==p.KEYDOWN and e.key==p.K_ESCAPE:
-            if state=='journeys': state='menu'
+            if state=='credits': state='settings'
+            elif state=='journeys': state='menu'
             elif state in ('route','finished'): state='journeys'
             elif state=='lottery': state='shop'
             elif state=='preview': state=parent
@@ -308,8 +324,11 @@ while running:
             if state=='gallery': offset=(offset+delta)%pages()
         click=e.type==p.MOUSEBUTTONDOWN and e.button==1
         space=e.type==p.KEYDOWN and e.key in (p.K_SPACE,p.K_RETURN)
+        if click and state not in ('play','settings'): mix.sound('tap',audio)
         if click or space:
-            if state=='menu' and click and jr.ENTRY.collidepoint(e.pos):
+            if state=='credits':
+                if space or open_box.collidepoint(e.pos): state='settings'
+            elif state=='menu' and click and jr.ENTRY.collidepoint(e.pos):
                 state='journeys'
             elif state=='journeys':
                 if space or open_box.collidepoint(e.pos): state='menu'
@@ -337,7 +356,7 @@ while running:
                             else:
                                 persist()
                                 view_item(item)
-                                fx.sound('reward',audio)
+                                mix.sound('reward',audio)
                                 toast('Новый нож: '+art.styles[item][0])
             elif state in ('over','pause') and click and jr.EXIT.collidepoint(e.pos):
                 state='journeys' if campaign is not None else 'menu'
@@ -361,7 +380,7 @@ while running:
                     if wallet.message: toast(wallet.message)
                     if changed:
                         persist()
-                        fx.sound('reward',audio)
+                        mix.sound('reward',audio)
             elif state=='menu' and click and shop.SHOP.collidepoint(e.pos):
                 previous=state
                 wallet.message=''
@@ -401,6 +420,7 @@ while running:
             elif state=='pause':
                 if space or p.Rect(100,553,280,54).collidepoint(e.pos): state='play'
             elif state=='play' and flight is None and transition<=0:
+                mix.sound('throw',audio)
                 flight=620.
                 profile.add('shots')
                 key=str(equipped())
@@ -420,7 +440,7 @@ while running:
         shake=max(0,shake-dt*35)
         if transition>0:
             if unlocked and duration-transition<.6<=duration-transition+dt:
-                fx.sound('reward',audio)
+                mix.sound('reward',audio)
             transition-=dt
             if transition<=0:
                 if campaign is not None and stage==40:
@@ -435,9 +455,9 @@ while running:
                 if hazard or any(distance(hit,k)<.21 for k in stuck):
                     chain=player.Chain()
                     persist()
-                    fx.sound('fail',audio);state='over';fall=0.;burst(C+p.Vector2(0,R),(240,230,220),20);record()
+                    mix.sound('fail',audio);state='over';fall=0.;burst(C+p.Vector2(0,R),(240,230,220),20);record()
                 else:
-                    fx.sound('hit',audio)
+                    if remaining>1: mix.sound('boss' if boss is not None else 'hit',audio)
                     stuck.append(hit);remaining-=1;shake=7
                     burst(C+p.Vector2(0,R),(225,161,88),14)
                     fruit=0
@@ -450,7 +470,7 @@ while running:
                             for _ in range(amount):
                                 prize=reward()
                                 if prize is not None: notice=prize;timer=2.5
-                            fx.sound('apple',audio)
+                            mix.sound('gold' if amount==5 else 'apple',audio)
                             apples.remove(a)
                             collected+=amount
                             burst(C+p.Vector2(0,R+10),'#ffdf4f' if amount==5 else '#ff425a',20)
@@ -484,7 +504,7 @@ while running:
                             persist()
                         pieces=fx.scatter(boss,angle)
                         duration=transition=2.9 if unlocked else .85
-                        fx.sound('break',audio)
+                        mix.sound('break',audio)
                         burst(C,fx.COLORS[boss] if boss is not None else (222,145,78),65)
                     update_medals()
                     wallet.grant(medals.completed)
@@ -565,7 +585,11 @@ while running:
         if state in ('pause','over'):
             views.panel(screen,jr.EXIT)
             text('К испытаниям' if campaign is not None else 'В главное меню',16,*jr.EXIT.center)
-        if state in ('journeys','route','finished','lottery'):
+        if state=='credits':
+            screen.blit(bg,(0,0))
+            views.credits(text)
+            button('НАЗАД',700)
+        elif state in ('journeys','route','finished','lottery'):
             screen.blit(bg,(0,0))
             if state=='journeys': views.campaigns(screen,text,progression)
             elif state=='route': views.route(screen,text,route,progression[route])
@@ -619,6 +643,7 @@ while running:
         curtain=p.Surface((W,H),p.SRCALPHA)
         curtain.fill((15,5,35,int(850*fade)))
         screen.blit(curtain,(0,0))
+    mix.update(dt,state,campaign,boss,profile.music,not audio)
     p.display.flip()
 persist()
 p.quit()

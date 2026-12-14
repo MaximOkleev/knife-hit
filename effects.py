@@ -1,7 +1,6 @@
 """Procedural targets, fragments and short impact noises."""
 import math
 import random
-from array import array
 from functools import lru_cache
 
 import pygame as p
@@ -14,7 +13,6 @@ NAMES+=bosses.NAMES
 LEVELS+=bosses.LEVELS
 COLORS+=bosses.COLORS+journeys.COLORS
 NAMES+=journeys.NAMES
-volume=.8
 V = p.Vector2
 
 def boss(level):
@@ -124,30 +122,3 @@ def debris(screen,pieces,t,angle):
         img=p.transform.rotate(image,-math.degrees(angle)+v.x*t*.5)
         img.set_alpha(max(0,int(255*(1-t/.68))))
         screen.blit(img,img.get_rect(center=V(240,270)+v*t+V(0,550*t*t)))
-
-@lru_cache(None)
-def noise(kind):
-    rate,fmt,channels=p.mixer.get_init()
-    if fmt!=-16: return None
-    rng=random.Random(kind)
-    duration,decay,smooth={'hit':(.13,33,.88),'break':(.46,6,.71),
-        'apple':(.09,50,.13),'fail':(.28,14,.32),'reward':(.42,7,.08)}[kind]
-    samples=array('h')
-    y=last=0
-    for i in range(int(rate*duration)):
-        x=rng.uniform(-1,1)
-        y=smooth*y+(1-smooth)*x
-        t=i/rate
-        val=y-last if kind in ('reward','apple') else y
-        last=y
-        amp=math.exp(-t*decay)
-        if kind in ('break','reward'): amp*=rng.random() if i%230<90 else .14
-        samples.extend([int(12500*val*amp)]*channels)
-    return p.mixer.Sound(buffer=samples)
-
-def sound(kind,enabled):
-    if enabled and p.mixer.get_init():
-        clip=noise(kind)
-        if clip:
-            clip.set_volume(volume)
-            clip.play()

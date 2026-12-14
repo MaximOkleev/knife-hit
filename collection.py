@@ -23,25 +23,8 @@ def sprite(i):
     def gem(x,y,r,c):
         shape(c,(x,y-r),(x+r,y),(x,y+r),(x-r,y))
         shape('white',(x,y-r),(x,y),(x-r,y))
-    if i in SERIES_INFO:
-        world,rank=SERIES_INFO[i]
-        catalog.paint(i,RARITY[i],s,shape,orb,gem,styles[i])
-        for d in (-1,1):
-            if world==0:
-                orb(light,d*13,23,5);orb(shade,d*14,22,4)
-            elif world==1:
-                shape(light,(d*7,28),(d*12,13),(d*18,9),(d*16,22))
-            elif world==2:
-                for h in range(3):orb(gold,d*(9+4*h),24+h*3,3)
-            elif world==3:
-                shape(gold,(d*5,31),(d*12,9),(d*14,22),(d*21,14),(d*16,27))
-            elif world==4:
-                for h in range(3):orb(light,d*(9+4*h),22+(h%2)*5,4)
-            else:
-                gem(d*14,15,5,light);gem(d*18,25,4,gold)
-            if rank==4:
-                for y in (41,52,63):gem(d*10,y,3,light)
-        return s
+    if i in DESIGNS:
+        return wardrobe.paint(s,DESIGNS[i])
     if i>=23: return catalog.paint(i,RARITY[i],s,shape,orb,gem,styles[i])
     if i>=6: return rare(i,s,pt,shape,orb,gem)
     profiles = [
@@ -87,7 +70,7 @@ def sprite(i):
     return s
 
 def draw(target,i,center,angle=0,scale=1):
-    if i>=6 and scale>0.8:
+    if i>=6 and scale>1:
         import math
         rank=(i-6)%4 if i<14 else max(0,RARITY[i]-2)
         t=p.time.get_ticks()/1000
@@ -120,7 +103,10 @@ def draw(target,i,center,angle=0,scale=1):
                 p.draw.line(target,col,q-(3,0),q+(3,0),2)
                 p.draw.line(target,col,q-(0,3),q+(0,3),2)
             else: p.draw.circle(target,col,q,max(2,int(scale*1.7)),1)
-    img = p.transform.rotozoom(sprite(i),angle,scale/4)
+    if scale<=1.2:
+        img=p.transform.rotozoom(small(i),angle,scale/2)
+    else:
+        img=p.transform.rotozoom(sprite(i),angle,scale/4)
     target.blit(img,img.get_rect(center=center))
 
 styles.extend([
@@ -255,3 +241,14 @@ for world,(_,hue,_,_,names) in enumerate(journeys.WORLDS):
         RARITY+=(tier,)
     SERIES.append(series)
 SERIES_INFO={i:(world,j) for world,ids in enumerate(SERIES) for j,i in enumerate(ids)}
+
+import wardrobe
+DESIGNS=dict(zip(BOSS_IDS,wardrobe.BOSSES))
+for group,designs in zip(SERIES,wardrobe.SETS):
+    DESIGNS.update(zip(group,designs))
+for idx,(_,_,edge,body,trim) in DESIGNS.items():
+    styles[idx]=(*styles[idx][:2],'#'+trim,styles[idx][3],'#'+edge,'#'+body)
+
+@lru_cache(None)
+def small(i):
+    return p.transform.smoothscale(sprite(i),(96,200))
